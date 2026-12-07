@@ -1,7 +1,7 @@
 const $=id=>document.getElementById(id),
 esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])),
 pc=(v,d=1)=>(v*100).toFixed(d)+"%",
-api=async u=>{const r=await fetch(u),j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.detail?.error||j.detail||r.status);return j},
+api=async u=>{const r=await fetch(u),j=await r.json().catch(()=>({})),d=j.detail;if(!r.ok){if(d&&typeof d==="object")throw new Error(d.status==="loading"?"loading":(d.error||d.status||"errore"));throw new Error(d||r.status)}return j},
 LBL={BUY:"COMPRA","SHORT":"VENDI ALLO SCOPERTO","STAY OUT":"STAI FUORI"},CLS={BUY:"BUY",SHORT:"SHORT","STAY OUT":"OUT"};
 let M="logistic";
 
@@ -40,8 +40,9 @@ async function load(){
 }
 async function boot(){
   try{await load()}catch(e){
-    $("wait").textContent=e.message&&e.message!=="503"?"Errore: "+e.message:"Sto costruendo il modello (30–60 secondi la prima volta)…";
-    setTimeout(boot,5000)}
+    const wait=/^(loading|503)$/.test(e.message);
+    $("wait").textContent=wait?"Sto costruendo il modello (può volerci qualche minuto la prima volta)…":"Errore: "+e.message+" (riprovo tra poco)";
+    setTimeout(boot,wait?5000:15000)}
 }
 document.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{M=b.dataset.m;document.querySelectorAll("[data-m]").forEach(x=>x.classList.toggle("on",x===b));load()});
 if($("app"))boot();

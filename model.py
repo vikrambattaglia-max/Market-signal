@@ -23,7 +23,7 @@ def make_logit():
 def make_forest():
     # shallow trees + big leaves = deliberate brake against overfitting
     return RandomForestClassifier(
-        n_estimators=300, max_depth=4, min_samples_leaf=10,
+        n_estimators=150, max_depth=4, min_samples_leaf=10,
         random_state=42, n_jobs=-1,
     )
 
@@ -43,7 +43,7 @@ def walk_forward(X: pd.DataFrame, y: pd.Series, factory, retrain_every: int = 1,
     return probs
 
 
-def compare_models(X, y, forest_retrain_every: int = 6) -> dict:
+def compare_models(X, y, forest_retrain_every: int = 12) -> dict:
     """Walk-forward probabilities for both models (forest retrains less often: speed)."""
     return {
         "logistic": walk_forward(X, y, make_logit, retrain_every=1),
