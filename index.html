@@ -1,0 +1,15 @@
+<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Market Signal</title><link rel="stylesheet" href="style.css"></head><body>
+<header><b>Market Signal</b><nav><a class="on" href="/">Dashboard</a><a href="how.html">Come funziona</a></nav></header>
+<div class="warn"><b>Strumento educativo, non consulenza finanziaria.</b> Nessuna garanzia di risultati. I backtest spesso falliscono dal vivo e vendere allo scoperto può far perdere più di quanto investito.</div>
+<main><div id="wait" class="card mut">Sto costruendo il modello (30–60 secondi la prima volta)…</div>
+<div id="app" hidden>
+<div class="tabs"><button data-m="logistic" class="on">Regressione logistica</button><button data-m="forest">Random forest</button></div>
+<div class="card"><h2>Segnale sull'S&amp;P 500 (SPY)</h2><div id="sig"></div></div>
+<div class="card"><h2>Prezzo di SPY</h2><div id="ch1"></div></div>
+<div class="card"><h2>Probabilità storiche di rialzo (fuori campione)</h2><div id="ch2"></div></div>
+<div class="card"><h2>Backtest: strategia contro buy and hold</h2><div id="bt"></div><div id="btt"></div></div>
+<div class="card"><h2>Accuratezza onesta dei modelli</h2><div id="acc"></div></div>
+<div class="card"><h2>Avvisi sulle notizie</h2><div id="news"></div></div>
+<div class="card"><h2>Azioni volatili nei giorni di ribasso (storico, non previsione)</h2><div id="mov" class="scroll"></div></div>
+<div class="card"><h2>Limiti</h2><p class="mut">Il modello vede solo sette fattori e poche centinaia di mesi: il rischio di sovra-adattamento è alto. Costi, tasse e costi per vendere allo scoperto non sono inclusi. Guerre e pandemie non hanno una storia mensile pulita e restano fuori dal modello.</p></div>
+</div></main><script src="app.js"></script></body></html>

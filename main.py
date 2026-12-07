@@ -1,0 +1,148 @@
+"""FastAPI app: ties the modules together and serves the site (educational only)."""
+import logging
+import threading
+import time
+from pathlib import Path
+
+import numpy as np
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import FileResponse
+
+import backtest
+import data
+import features
+import model
+import movers
+import news
+
+log = logging.getLogger("market-signal")
+DISCLAIMER = ("Educational tool, not financial advice. No guarantee of results. "
+              "Backtests often fail live; shorting can lose more than you invest.")
+app = FastAPI(title="Market Signal")
+_S = {"data": None, "error": None, "t": 0.0, "building": False}
+_lock = threading.Lock()
+
+
+def build_state() -> dict:
+    df = data.monthly_dataset()
+    X, y, nr, latest = features.build_features(df)
+    probs = model.compare_models(X, y)
+    idx = probs["logistic"].dropna().index
+    clean = lambda s: [None if np.isnan(v) else round(float(v), 3) for v in s.loc[idx]]
+    return {
+        "as_of": df.index[-1].strftime("%Y-%m-%d"),
+        "now": {n: model.predict_latest(X, y, latest, n) for n in model.MODELS},
+        "factors": {k: round(float(v), 4) for k, v in latest.iloc[0].items()},
+        "reports": {n: model.accuracy_report(y, probs[n]) for n in probs},
+        "backtests": {n: backtest.run_backtest(probs[n], nr) for n in probs},
+        "chart": {"dates": [d.strftime("%Y-%m") for d in idx],
+                  "close": [round(float(v), 2) for v in df["close"].reindex(idx)],
+                  "prob": {n: clean(probs[n]) for n in probs}},
+    }
+
+
+def refresh(force: bool = False):
+    """Rebuild in a background thread (about once an hour) so requests never block."""
+    with _lock:
+        fresh = _S["data"] and time.time() - _S["t"] < 3600
+        if _S["building"] or (fresh and not force):
+            return
+        _S["building"] = True
+
+    def work():
+        try:
+            _S.update(data=build_state(), error=None, t=time.time())
+        except Exception as exc:  # noqa: BLE001
+            log.exception("model build failed")
+            _S["error"] = str(exc)
+        finally:
+            _S["building"] = False
+
+    threading.Thread(target=work, daemon=True).start()
+
+
+def need() -> dict:
+    refresh()
+    if _S["data"] is None:
+        status = "error" if _S["error"] and not _S["building"] else "loading"
+        raise HTTPException(503, detail={"status": status, "error": _S["error"]})
+    return _S["data"]
+
+
+def pick(name: str) -> str:
+    if name not in model.MODELS:
+        raise HTTPException(400, "model must be 'logistic' or 'forest'")
+    return name
+
+
+@app.on_event("startup")
+def startup():
+    refresh(force=True)
+
+
+@app.get("/api/status")
+def status():
+    return {"ready": _S["data"] is not None, "building": _S["building"], "error": _S["error"]}
+
+
+@app.get("/api/signal")
+def signal(model_name: str = Query("logistic", alias="model")):
+    s, name = need(), pick(model_name)
+    p = s["now"][name]
+    return {"model": name, "prob_up": round(p, 3), "signal": model.to_signal(p),
+            "buy_above": 0.60, "short_below": 0.40, "factors": s["factors"],
+            "as_of": s["as_of"], "reports": s["reports"], "disclaimer": DISCLAIMER}
+
+
+@app.get("/api/chart")
+def chart():
+    return need()["chart"]
+
+
+@app.get("/api/backtest")
+def get_backtest(model_name: str = Query("logistic", alias="model")):
+    return {**need()["backtests"][pick(model_name)], "disclaimer": DISCLAIMER}
+
+
+@app.get("/api/news")
+def get_news():
+    p = _S["data"]["now"]["logistic"] if _S["data"] else None
+    try:
+        return {"alerts": news.get_alerts(p), "macro_prob_up": p}
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(502, f"news feed unavailable: {exc}")
+
+
+@app.get("/api/movers")
+def get_movers():
+    try:
+        return movers.get_movers()
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(502, f"price data unavailable: {exc}")
+
+
+HERE = Path(__file__).parent
+
+
+def page(name: str, kind: str):
+    return FileResponse(HERE / name, media_type=kind)
+
+
+@app.get("/")
+def home():
+    return page("index.html", "text/html")
+
+
+@app.get("/how.html")
+def how():
+    return page("how.html", "text/html")
+
+
+@app.get("/style.css")
+def css():
+    return page("style.css", "text/css")
+
+
+@app.get("/app.js")
+def js():
+    return page("app.js", "text/javascript")

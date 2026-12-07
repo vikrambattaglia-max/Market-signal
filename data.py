@@ -1,0 +1,108 @@
+"""Data layer: SPY prices and volume (yfinance) + macro series (FRED).
+
+Educational project, not financial advice.
+Everything here returns raw monthly data. The 1-month publication lag that
+prevents look-ahead bias is applied in features.py, not here.
+"""
+import io
+import logging
+import time
+
+import pandas as pd
+import requests
+import yfinance as yf
+
+log = logging.getLogger(__name__)
+
+START = "2003-01-01"
+FRED_SERIES = {
+    "fedfunds": "FEDFUNDS",   # interest rates (monetary policy)
+    "cpi": "CPIAUCSL",        # inflation
+    "unrate": "UNRATE",       # unemployment
+    "curve": "T10Y2Y",        # yield curve (10y minus 2y)
+    "vix": "VIXCLS",          # fear / sentiment
+}
+
+_cache: dict = {}
+
+
+def _cached(key, ttl, fn):
+    """Tiny in-memory cache so repeated requests don't re-download."""
+    hit = _cache.get(key)
+    if hit and time.time() - hit[0] < ttl:
+        return hit[1]
+    value = fn()
+    _cache[key] = (time.time(), value)
+    return value
+
+
+def _retry(fn, tries=3, wait=2.0):
+    """Free data sources fail sometimes: retry a few times before giving up."""
+    for attempt in range(1, tries + 1):
+        try:
+            return fn()
+        except Exception as exc:  # noqa: BLE001
+            log.warning("attempt %d/%d failed: %s", attempt, tries, exc)
+            if attempt == tries:
+                raise
+            time.sleep(wait * attempt)
+
+
+def fetch_fred(series_id: str) -> pd.Series:
+    """One FRED series as a daily/monthly float Series (direct CSV download)."""
+    url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}&cosd={START}"
+
+    def go():
+        r = requests.get(url, timeout=20)
+        r.raise_for_status()
+        df = pd.read_csv(io.StringIO(r.text), index_col=0, parse_dates=True, na_values=".")
+        return df.iloc[:, 0].astype(float)
+
+    return _retry(go)
+
+
+def fetch_prices(tickers, start: str = START, period: str | None = None) -> pd.DataFrame:
+    """Daily adjusted OHLCV from yfinance. Use period="2y" for recent windows."""
+    kwargs = {"auto_adjust": True, "progress": False}
+    if period:
+        kwargs["period"] = period
+    else:
+        kwargs["start"] = start
+
+    def go():
+        df = yf.download(tickers, **kwargs)
+        if df is None or df.empty:
+            raise ValueError("yfinance returned no data")
+        return df
+
+    return _retry(go)
+
+
+def monthly_dataset(ttl: int = 3600) -> pd.DataFrame:
+    """Monthly table: SPY close and volume + the five macro series.
+
+    Columns: close, volume, fedfunds, cpi, unrate, curve, vix.
+    Index: month-end dates. Cached for `ttl` seconds.
+    """
+
+    def build():
+        spy = fetch_prices("SPY")
+        close = spy["Close"].squeeze()
+        volume = spy["Volume"].squeeze()
+
+        cols = {
+            "close": close.resample("ME").last(),
+            "volume": volume.resample("ME").sum(),
+        }
+        for name, series_id in FRED_SERIES.items():
+            s = fetch_fred(series_id).ffill()
+            cols[name] = s.resample("ME").last()
+
+        df = pd.DataFrame(cols)
+        df = df.dropna(subset=["close"])        # keep months that have a price
+        df = df.ffill()                         # macro releases arrive late
+        log.info("monthly dataset: %d rows, %s to %s", len(df),
+                 df.index[0].date(), df.index[-1].date())
+        return df
+
+    return _cached("monthly", ttl, build)
