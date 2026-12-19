@@ -6,6 +6,7 @@ prevents look-ahead bias is applied in features.py, not here.
 """
 import io
 import logging
+import os
 import time
 
 import pandas as pd
@@ -49,16 +50,34 @@ def _retry(fn, tries=3, wait=2.0):
 
 
 def fetch_fred(series_id: str) -> pd.Series:
-    """One FRED series as a daily/monthly float Series (direct CSV download)."""
-    url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}&cosd={START}"
+    """One FRED series as a float Series.
 
-    def go():
+    Uses the official FRED API when FRED_API_KEY is set (free key from
+    https://fred.stlouisfed.org/docs/api/api_key.html). The keyless CSV download
+    is only a fallback: FRED often refuses it from cloud servers (403).
+    """
+    key = os.environ.get("FRED_API_KEY")
+
+    def go_api():
+        r = requests.get(
+            "https://api.stlouisfed.org/fred/series/observations",
+            params={"series_id": series_id, "api_key": key, "file_type": "json",
+                    "observation_start": START},
+            timeout=30,
+        )
+        r.raise_for_status()
+        obs = r.json()["observations"]
+        s = pd.Series({pd.Timestamp(o["date"]): o["value"] for o in obs}, name=series_id)
+        return pd.to_numeric(s.replace(".", float("nan")), errors="coerce")
+
+    def go_csv():
+        url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}&cosd={START}"
         r = requests.get(url, timeout=20)
         r.raise_for_status()
         df = pd.read_csv(io.StringIO(r.text), index_col=0, parse_dates=True, na_values=".")
         return df.iloc[:, 0].astype(float)
 
-    return _retry(go)
+    return _retry(go_api if key else go_csv)
 
 
 def fetch_prices(tickers, start: str = START, period: str | None = None) -> pd.DataFrame:
