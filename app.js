@@ -19,7 +19,7 @@ function render(sig,ch,bt,nw,mv){
   const p=sig.prob_up,k=sig.signal;
   $("sig").innerHTML=`<div class="big ${CLS[k]}">${LBL[k]}</div><div>Probabilità di rialzo il prossimo mese: <b>${pc(p)}</b></div>
   <div class="bar"><i style="left:calc(${p*100}% - 2px)"></i></div>
-  <div class="mut">Compra sopra il 60%, vendi allo scoperto sotto il 40%. Dati aggiornati a ${sig.as_of}.</div>
+  <div class="mut">L'S&amp;P 500 è salito nel ${pc(sig.base_rate,0)} dei mesi: questa è la base. Il modello dice ${sig.edge>=0?"+":""}${(sig.edge*100).toFixed(1)} punti rispetto alla base. Compra sopra ${pc(sig.buy_above,0)}, vendi allo scoperto sotto ${pc(sig.short_below,0)}, altrimenti stai fuori. Dati aggiornati a ${sig.as_of}.</div>
   <div class="scroll"><table><tr>${Object.entries(sig.factors).map(([a,b])=>`<th>${esc(a)}</th>`).join("")}</tr><tr>${Object.entries(sig.factors).map(([a,b])=>`<td>${b}</td>`).join("")}</tr></table></div>`;
   line($("ch1"),ch.dates,[{v:ch.close,c:"var(--acc)",n:"Prezzo SPY"}]);
   line($("ch2"),ch.dates,[{v:ch.prob.logistic,c:"var(--good)",n:"Logistica"},{v:ch.prob.forest,c:"var(--warn)",n:"Random forest"}],v=>pc(v,0));

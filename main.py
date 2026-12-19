@@ -27,14 +27,16 @@ def build_state() -> dict:
     df = data.monthly_dataset()
     X, y, nr, latest = features.build_features(df)
     probs = model.compare_models(X, y)
+    base_wf = y.expanding().mean().shift(1)   # share of up months known at each date
     idx = probs["logistic"].dropna().index
     clean = lambda s: [None if np.isnan(v) else round(float(v), 3) for v in s.loc[idx]]
     return {
         "as_of": df.index[-1].strftime("%Y-%m-%d"),
+        "base_rate": float(y.mean()),
         "now": {n: model.predict_latest(X, y, latest, n) for n in model.MODELS},
         "factors": {k: round(float(v), 4) for k, v in latest.iloc[0].items()},
         "reports": {n: model.accuracy_report(y, probs[n]) for n in probs},
-        "backtests": {n: backtest.run_backtest(probs[n], nr) for n in probs},
+        "backtests": {n: backtest.run_backtest(probs[n], nr, base_wf) for n in probs},
         "chart": {"dates": [d.strftime("%Y-%m") for d in idx],
                   "close": [round(float(v), 2) for v in df["close"].reindex(idx)],
                   "prob": {n: clean(probs[n]) for n in probs}},
@@ -88,9 +90,11 @@ def status():
 @app.get("/api/signal")
 def signal(model_name: str = Query("logistic", alias="model")):
     s, name = need(), pick(model_name)
-    p = s["now"][name]
-    return {"model": name, "prob_up": round(p, 3), "signal": model.to_signal(p),
-            "buy_above": 0.60, "short_below": 0.40, "factors": s["factors"],
+    p, base = s["now"][name], s["base_rate"]
+    buy, short = model.thresholds(base)
+    return {"model": name, "prob_up": round(p, 3), "signal": model.to_signal(p, base),
+            "base_rate": round(base, 3), "edge": round(p - base, 3),
+            "buy_above": round(buy, 3), "short_below": round(short, 3), "factors": s["factors"],
             "as_of": s["as_of"], "reports": s["reports"], "disclaimer": DISCLAIMER}
 
 
@@ -107,8 +111,9 @@ def get_backtest(model_name: str = Query("logistic", alias="model")):
 @app.get("/api/news")
 def get_news():
     p = _S["data"]["now"]["logistic"] if _S["data"] else None
+    base = _S["data"]["base_rate"] if _S["data"] else 0.62
     try:
-        return {"alerts": news.get_alerts(p), "macro_prob_up": p}
+        return {"alerts": news.get_alerts(p, base_rate=base), "macro_prob_up": p}
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(502, f"news feed unavailable: {exc}")
 

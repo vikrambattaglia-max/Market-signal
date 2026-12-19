@@ -1,15 +1,22 @@
 """Honest backtest: strategy vs buy and hold (educational, not financial advice).
 
-Signal rule: BUY if P(up) > 0.60, SHORT if P(up) < 0.40, otherwise stay out.
+Signal rule: BUY if P(up) beats the base rate (share of up months seen SO FAR) by a
+margin, SHORT if it is clearly below it, otherwise stay out (see model.thresholds).
 Costs: a small fee is charged every time the position changes (default 5 bps = 0.05%).
 Not included: taxes, short-borrow fees, slippage, dividends timing. Real results are worse.
 """
 import numpy as np
 import pandas as pd
 
+import model
 
-def signals(probs: pd.Series, buy: float = 0.60, short: float = 0.40) -> pd.Series:
-    s = np.where(probs > buy, 1, np.where(probs < short, -1, 0))
+
+def signals(probs: pd.Series, base: pd.Series, margin: float = model.MARGIN) -> pd.Series:
+    """base: base rate known at each month (past months only, no look-ahead)."""
+    cuts = [model.thresholds(b, margin) for b in base.loc[probs.index]]
+    buy = np.array([c[0] for c in cuts])
+    short = np.array([c[1] for c in cuts])
+    s = np.where(probs.values > buy, 1, np.where(probs.values < short, -1, 0))
     return pd.Series(s, index=probs.index, name="signal")
 
 
@@ -45,11 +52,11 @@ def luck_check(sig: pd.Series, next_ret: pd.Series, n: int = 500, seed: int = 0)
     return round(float(beats) / n, 3)
 
 
-def run_backtest(probs: pd.Series, next_ret: pd.Series, buy: float = 0.60,
-                 short: float = 0.40, cost_bps: float = 5.0) -> dict:
+def run_backtest(probs: pd.Series, next_ret: pd.Series, base: pd.Series,
+                 margin: float = model.MARGIN, cost_bps: float = 5.0) -> dict:
     p = probs.dropna()
     r = next_ret.loc[p.index]
-    sig = signals(p, buy, short)
+    sig = signals(p, base, margin)
 
     trades = sig.diff().abs().fillna(sig.abs())            # position changes
     strat = sig * r - trades * cost_bps / 10_000

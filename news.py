@@ -47,13 +47,15 @@ def classify(title: str):
     return None
 
 
-def confirm(prob_up: float, risk_off: bool) -> dict:
-    """Does the macro model agree with a risk-off event?"""
+def confirm(prob_up: float, risk_off: bool, base_rate: float = 0.62) -> dict:
+    """Does the macro model agree with a risk-off event? Judged against the base rate."""
+    import model
+    buy, short = model.thresholds(base_rate)
     if not risk_off:
         return {"status": "INFO", "text": "Macro model: informational only for this event type."}
-    if prob_up < 0.45:
+    if prob_up < short:
         return {"status": "CONFIRMED", "text": "Macro factors are also bearish: the cautious view has more support."}
-    if prob_up > 0.60:
+    if prob_up > buy:
         return {"status": "CONFLICT", "text": "Macro factors are bullish: be careful with bearish bets."}
     return {"status": "NEUTRAL", "text": "Macro factors give no clear confirmation."}
 
@@ -74,7 +76,7 @@ def parse_feed(xml_bytes: bytes) -> list:
     return alerts
 
 
-def get_alerts(prob_up: float | None = None, ttl: int = 60) -> list:
+def get_alerts(prob_up: float | None = None, ttl: int = 60, base_rate: float = 0.62) -> list:
     """Fetch (cached 60 s) and, if the macro probability is known, add the confirmation."""
     if time.time() - _cache["t"] > ttl:
         r = requests.get(FEED, timeout=10)
@@ -84,6 +86,6 @@ def get_alerts(prob_up: float | None = None, ttl: int = 60) -> list:
     for a in _cache["alerts"]:
         a = dict(a)
         if prob_up is not None:
-            a["macro_check"] = confirm(prob_up, a["risk_off"])
+            a["macro_check"] = confirm(prob_up, a["risk_off"], base_rate)
         out.append(a)
     return out
