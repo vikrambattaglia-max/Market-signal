@@ -29,17 +29,20 @@
 <li><b>Inflazione</b>: se è alta, le banche centrali tendono ad alzare i tassi.</li>
 <li><b>Disoccupazione</b>: se sale, di solito l'economia rallenta.</li></ul></div>
 
-<div class="card"><h2>Azioni: un modello per tutte (giornaliero)</h2>
-<p>Un'unica regressione logistica impara da tutte le azioni insieme, dal 2012 a oggi, e prevede se il prezzo sarà più alto tra 21 giorni di borsa. Fattori:</p>
+<div class="card"><h2>Azioni: chi farà meglio dell'indice</h2>
+<p>Per le singole azioni il modello non prova a indovinare se saliranno o scenderanno: quello dipende soprattutto dal mercato intero, che è quasi imprevedibile. Prova invece a dire quali faranno <b>meglio dell'S&amp;P 500</b> nel mese dopo (SU) e quali <b>peggio</b> (GIÙ). Un'azione GIÙ può quindi anche salire, ma meno dell'indice.</p>
+<p>Impara da circa 90 grandi azioni di tutti i settori, non solo dalle tue 12, così ha molti più esempi. I fattori, confrontati ogni giorno tra tutte le azioni:</p>
 <ul>
-<li><b>Rendimento a 5 e 20 giorni</b>: slancio di breve periodo.</li>
-<li><b>Volatilità a 20 giorni</b>: quanto si muove il titolo.</li>
-<li><b>Distanza dalla media a 20 giorni</b>: il prezzo è "tirato" o no.</li>
-<li><b>S&amp;P 500 a 20 giorni e VIX</b>: l'umore del mercato.</li></ul>
-<p>Tutti i fattori usano al massimo 20 giorni, così si possono valutare anche Anthropic e SpaceX, quotate da poco. Per loro però il modello ha visto pochissima storia: il segnale è molto meno affidabile.</p></div>
+<li><b>Momentum a 3, 6 e 12 mesi</b>: chi è andato meglio per mesi tende a continuare (il fattore più studiato).</li>
+<li><b>Rendimento dell'ultimo mese</b>: nel brevissimo spesso succede il contrario.</li>
+<li><b>Volatilità a 1 e 3 mesi</b>: i titoli più tranquilli in media rendono meglio di quanto ci si aspetterebbe.</li>
+<li><b>Distanza dal massimo di 52 settimane e dalla media a 50 giorni</b>.</li>
+<li><b>Volumi</b> recenti rispetto all'ultimo anno.</li></ul>
+<p>Due modelli in gara: regressione logistica e gradient boosting. Il vincitore è scelto solo sugli anni 2016–2023; dal 2024 in poi sono anni "di verifica" mai usati per nessuna scelta, ed è quel risultato che vedi sulla dashboard.</p>
+<p>Anthropic e SpaceX hanno pochi mesi di storia: per loro mancano i fattori lunghi e il segnale è meno affidabile.</p></div>
 
 <div class="card"><h2>Come si evita di barare</h2>
-<p>I dati macro sono ritardati di un mese, perché vengono pubblicati in ritardo. L'indice si allena mese per mese solo sul passato; le azioni anno per anno, lasciando un mese di distacco tra i dati di allenamento e quelli di prova. Le accuratezze sulla dashboard vengono da queste prove e sono confrontate con "dire sempre SU".</p></div>
+<p>I dati macro sono ritardati di un mese, perché vengono pubblicati in ritardo. L'indice si allena mese per mese solo sul passato; le azioni anno per anno, lasciando più di un mese di distacco tra i dati di allenamento e quelli di prova. Le accuratezze sulla dashboard vengono da queste prove e sono confrontate con "dire sempre SU".</p></div>
 
 <div class="card"><h2>Notizie e shock</h2>
 <p>Guerre e pandemie non hanno una storia pulita, quindi non sono nei modelli. Un feed di notizie cerca parole chiave e mostra cosa è successo di solito ai mercati. Può sbagliare: è uno spunto, non un segnale.</p></div>

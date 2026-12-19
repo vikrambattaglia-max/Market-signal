@@ -55,15 +55,21 @@ function renderIndex(sig) {
 }
 
 function renderAcc(sig, st) {
-  const r = sig.reports[M], s = st && st.report;
-  const box = (k, v, sub) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${sub}</div></div>`;
-  $("acc").innerHTML = `<div class="stats">
+  const r = sig.reports[M], box = (k, v, sub, cls = "") => `<div class="stat"><div class="k">${k}</div><div class="v ${cls}">${v}</div><div class="s">${sub}</div></div>`;
+  const ev = st && st.evaluation, h = ev && ev.holdout, y = ev && ev.holdout_yours, before = st && st.before;
+  const stockBoxes = h ? [
+    box("Azioni · prima", before && before.balanced_accuracy ? pc(before.balanced_accuracy, 1) : "n/d", "vecchio modello, bilanciata"),
+    box("Azioni · adesso", pc(h.balanced_accuracy, 1), `bilanciata su ${h.tests.toLocaleString("it-IT")} prove`, h.balanced_accuracy > .5 ? "pos" : ""),
+    box("SU meno GIÙ", (h.spread_pct >= 0 ? "+" : "") + num(h.spread_pct, 2) + "%", "differenza media al mese", h.spread_pct > 0 ? "pos" : "neg"),
+    box("Solo le tue 12", y ? pc(y.balanced_accuracy, 1) : "n/d", y ? `bilanciata su ${y.tests} prove` : "troppe poche prove")
+  ].join("") : [1, 2, 3, 4].map(() => box("Azioni", "…", "in calcolo")).join("");
+  $("acc").innerHTML = `<div class="eyebrow">S&amp;P 500</div><div class="stats">
       ${box("Indice · accuratezza", pc(r.accuracy, 0), `se dicesse sempre SU: ${pc(r.baseline_always_up, 0)}`)}
       ${box("Indice · Brier", String(r.brier).replace(".", ","), "0,25 = tirare una moneta")}
-      ${s && s.tests ? box("Azioni · accuratezza", pc(s.accuracy, 0), `se dicesse sempre SU: ${pc(s.baseline_always_up, 0)}`) : box("Azioni · accuratezza", "…", "in calcolo")}
-      ${s && s.tests ? box("Azioni · bilanciata", pc(s.balanced_accuracy, 0), "50% = a caso") : box("Azioni · bilanciata", "…", "in calcolo")}
     </div>
-    <p class="mut" style="margin:12px 0 0">Se l'accuratezza non supera "sempre SU" e la bilanciata resta vicina al 50%, il segnale non aggiunge molto: va preso come uno spunto, non come una certezza.</p>`;
+    <div class="eyebrow" style="margin-top:18px">Azioni · verificato su ${ev && ev.holdout_years ? ev.holdout_years : "…"}, anni mai usati per costruire il modello</div>
+    <div class="stats">${stockBoxes}</div>
+    <p class="mut" style="margin:12px 0 0">Bilanciata: 50% = a caso. "SU meno GIÙ" è quanto in media le azioni date SU hanno fatto meglio di quelle date GIÙ nel mese dopo: è il numero che conta per guadagnare. ${ev ? `Modello scelto: ${esc(ev.chosen_label)} (scelto solo sugli anni 2016–2023).` : ""}</p>`;
 }
 
 function renderCharts(ch, bt, sig) {
@@ -87,12 +93,12 @@ function renderStocks(st) {
       <div class="nm">${esc(x.name)}</div>
       <div class="px"><b>${x.price.toLocaleString("it-IT", {maximumFractionDigits: 2})}${x.ticker.endsWith(".DE") ? " €" : " $"}</b><span class="chg ${x.r20 >= 0 ? "pos" : "neg"}">${sgn(x.r20)}% in 20 gg</span></div>
       <div class="spark">${spark(x.spark, x.signal)}</div>
-      <div class="conf"><span>Prob. rialzo <b>${pc(x.prob_up, 0)}</b></span><span>${sgn(x.edge)} pt</span></div>
+      <div class="conf"><span>Batte l’indice <b>${pc(x.prob_up, 0)}</b></span><span>${sgn(x.edge)} pt</span></div>
       <div class="cbar"><i style="width:${Math.max(6, x.confidence / maxC * 100)}%"></i></div>
       ${x.few_data ? `<span class="tag">Nuova · ${x.days_of_data} gg di dati</span>` : ""}
     </div>`).join("");
-  $("stk-sub").textContent = `SU o GIÙ nei prossimi ${st.horizon_days} giorni di borsa (circa un mese), dalla più ottimista alla più pessimista. Base: un'azione sale nel ${pc(st.base_rate, 0)} dei mesi.`;
-  $("stk-note").innerHTML = (st.missing.length ? `Nessun dato per: ${st.missing.map(esc).join(", ")}. ` : "") + "Rheinmetall è in euro (Borsa di Francoforte), le altre in dollari. Il numero +/− è di quanti punti la probabilità supera o manca la base: più è vicino a zero, più la previsione è incerta.";
+  $("stk-sub").textContent = `SU = farà meglio dell'S&P 500 nei prossimi ${st.horizon_days} giorni di borsa (circa un mese), GIÙ = farà peggio. Dalla più ottimista alla più pessimista. Il modello ha imparato da ${st.universe_size} azioni.`;
+  $("stk-note").innerHTML = (st.missing.length ? `Nessun dato per: ${st.missing.map(esc).join(", ")}. ` : "") + "Rheinmetall è in euro (Borsa di Francoforte), le altre in dollari. Il numero +/− è di quanti punti la probabilità supera o manca la media: più è vicino a zero, più la previsione è incerta. Un'azione GIÙ può anche salire, ma meno dell'indice.";
 }
 
 function renderNews(nw) {
