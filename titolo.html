@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0c10">
+<title>Titolo · Market Signal</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="wrap">
+  <a class="brand" href="/"><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#0a0c10" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></span><span class="bt">Market Signal</span></a>
+  <nav><a href="/">Dashboard</a><a href="portafoglio.html">Portafoglio</a><a href="how.html">Come funziona</a></nav>
+</div></header>
+<main class="wrap">
+  <a class="back" href="/">← Le tue azioni</a>
+  <section class="qhead">
+    <div class="qname"><h1 id="qn">…</h1><div class="qsub" id="qs"></div></div>
+    <div class="qprice"><span class="qp" id="qp">—</span><span class="qc" id="qc"></span></div>
+    <div class="qmeta" id="qm"></div>
+  </section>
+
+  <div class="card qchart">
+    <div class="rtabs" id="rt"></div>
+    <div id="qchart" class="qcwrap"><div class="loading"><span class="spin"></span>Carico il grafico…</div></div>
+    <div class="qtip mut" id="qtip">Tocca o passa sopra il grafico per vedere i prezzi.</div>
+  </div>
+
+  <div class="cols" style="margin-top:16px">
+    <div class="card"><h3>Statistiche</h3><div class="kv" id="kv"></div></div>
+    <div>
+      <div class="card" id="sig"></div>
+      <div class="card" style="margin-top:16px"><h3>Profilo</h3><div id="prof" class="mut"></div></div>
+    </div>
+  </div>
+  <p class="mut" style="margin-top:14px">Dati Yahoo Finance tramite yfinance, in genere con circa 15 minuti di ritardo durante l'apertura. Si aggiornano da soli ogni 30 secondi.</p>
+  <footer><b>Strumento educativo, non consulenza finanziaria.</b></footer>
+</main>
+<script src="app.js"></script>
+<script src="titolo.js"></script>
+</body>
+</html>

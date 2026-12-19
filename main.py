@@ -14,6 +14,7 @@ import features
 import model
 import movers
 import news
+import quote
 import stocks
 
 log = logging.getLogger("market-signal")
@@ -159,6 +160,42 @@ def get_paper():
     return {**_ST["data"]["paper"], "disclaimer": DISCLAIMER}
 
 
+def _ticker(t: str) -> str:
+    t = (t or "").upper()
+    if t not in stocks.STOCKS:
+        raise HTTPException(404, detail={"status": "error", "error": "titolo non disponibile"})
+    return t
+
+
+@app.get("/api/quote")
+def get_quote(t: str):
+    t = _ticker(t)
+    try:
+        q = quote.get_quote(t)
+    except Exception as exc:  # noqa: BLE001
+        log.exception("quote failed")
+        raise HTTPException(502, detail={"status": "error", "error": str(exc)})
+    sig = None
+    if _ST["data"]:
+        sig = next((x for x in _ST["data"]["stocks"] if x["ticker"] == t), None)
+        if sig:
+            sig = {k: sig[k] for k in ("signal", "prob_up", "edge", "few_data")}
+    return {**q, "label": stocks.STOCKS[t], "model": sig,
+            "model_horizon": stocks.HORIZON, "disclaimer": DISCLAIMER}
+
+
+@app.get("/api/history")
+def get_history(t: str, r: str = "1G"):
+    t = _ticker(t)
+    if r not in quote.RANGES:
+        raise HTTPException(400, detail={"status": "error", "error": "periodo non valido"})
+    try:
+        return quote.get_history(t, r)
+    except Exception as exc:  # noqa: BLE001
+        log.exception("history failed")
+        raise HTTPException(502, detail={"status": "error", "error": str(exc)})
+
+
 @app.get("/api/movers")
 def get_movers():
     try:
@@ -182,6 +219,16 @@ def home():
 @app.get("/how.html")
 def how():
     return page("how.html", "text/html")
+
+
+@app.get("/titolo.html")
+def stock_page():
+    return page("titolo.html", "text/html")
+
+
+@app.get("/titolo.js")
+def stock_js():
+    return page("titolo.js", "text/javascript")
 
 
 @app.get("/portafoglio.html")

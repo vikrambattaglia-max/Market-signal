@@ -15,7 +15,7 @@ function positions(list) {
   if (!list.length) return '<p class="mut">Nessuna posizione aperta.</p>';
   return `<table><tr><th>Titolo</th><th>Mossa</th><th class="hm">Entrata</th><th>Ora</th><th>Risultato</th></tr>${list.map(q => {
     const c = q.currency === "EUR" ? " €" : " $";
-    return `<tr><td>${esc(q.name)}</td><td><span class="side ${q.side > 0 ? "L" : "S"}">${q.side > 0 ? "Compra" : "Short"}</span></td><td class="hm">${q.entry.toLocaleString("it-IT")}${c}</td><td>${q.now.toLocaleString("it-IT")}${c}</td><td class="${cc(q.pnl)}">${sgn(q.pnl)}%</td></tr>`;
+    return `<tr><td><a href="titolo.html?t=${encodeURIComponent(q.ticker)}">${esc(q.name)}</a></td><td><span class="side ${q.side > 0 ? "L" : "S"}">${q.side > 0 ? "Compra" : "Short"}</span></td><td class="hm">${q.entry.toLocaleString("it-IT")}${c}</td><td>${q.now.toLocaleString("it-IT")}${c}</td><td class="${cc(q.pnl)}">${sgn(q.pnl)}%</td></tr>`;
   }).join("")}</table>`;
 }
 

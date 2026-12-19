@@ -118,3 +118,27 @@ footer{margin:40px 0 30px;padding-top:18px;border-top:1px solid var(--line);colo
 .side{font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px}
 .side.L{background:var(--up-bg);color:var(--up)}.side.S{background:var(--down-bg);color:var(--down)}
 @media(max-width:560px){.hm{display:none}}
+
+/* stock page */
+a.stocklink{color:inherit;display:block}
+.back{display:inline-block;margin:20px 0 6px;color:var(--mut);font-size:14px}
+.qhead{display:grid;gap:6px;margin:6px 0 16px}
+.qname h1{margin:0;font-size:clamp(26px,6vw,36px);letter-spacing:-.03em}
+.qsub{color:var(--mut);font-size:13px;margin-top:2px}
+.qprice{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-top:6px}
+.qp{font:800 clamp(38px,10vw,52px)/1 var(--mono);letter-spacing:-.03em}
+.qc{font:600 18px var(--mono)}
+.qmeta{color:var(--mut);font-size:13px}
+.rtabs{display:flex;gap:4px;overflow-x:auto;margin:-4px -4px 10px;padding:4px;scrollbar-width:none}
+.rtabs::-webkit-scrollbar{display:none}
+.rtabs button{flex:1 0 auto;border:0;background:none;color:var(--mut);font:600 13px var(--mono);padding:7px 8px;border-radius:9px;cursor:pointer}
+.rtabs button.on{background:var(--line2);color:var(--fg)}
+.qcwrap{position:relative;touch-action:pan-y;user-select:none;-webkit-user-select:none;min-height:260px}
+.qcwrap svg{width:100%;height:auto;display:block}
+.qtip{margin-top:8px;font-family:var(--mono);min-height:20px}
+.kv{display:grid;grid-template-columns:1fr 1fr;column-gap:22px}
+.kv>div{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+.kv>div>span{color:var(--mut)}.kv>div>b{font:600 13px var(--mono);text-align:right}
+@media(max-width:560px){.kv{grid-template-columns:1fr}}
+.rng{display:block;width:120px;margin-left:auto !important;position:relative;height:6px;border-radius:99px;background:var(--bg2);margin:6px 0 2px;border:1px solid var(--line)}
+.rng i{position:absolute;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:var(--fg)}

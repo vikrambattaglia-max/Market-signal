@@ -88,7 +88,7 @@ function renderStocks(st) {
   $("stk-sum").innerHTML = `<span class="pill UP">↑ ${ups} SU</span><span class="pill DOWN">↓ ${downs} GIÙ</span>`;
   const maxC = Math.max(.02, ...st.stocks.map(x => x.confidence));
   $("stk").innerHTML = st.stocks.map((x, i) => `
-    <div class="stock ${x.signal}">
+    <a class="stocklink" href="titolo.html?t=${encodeURIComponent(x.ticker)}"><div class="stock ${x.signal}">
       <div class="top"><span class="tk">#${i + 1} · ${esc(x.ticker)}</span><span class="pill sm ${x.signal}">${ARW[x.signal]} ${LBL[x.signal]}</span></div>
       <div class="nm">${esc(x.name)}</div>
       <div class="px"><b>${x.price.toLocaleString("it-IT", {maximumFractionDigits: 2})}${x.ticker.endsWith(".DE") ? " €" : " $"}</b><span class="chg ${x.r20 >= 0 ? "pos" : "neg"}">${sgn(x.r20)}% in 20 gg</span></div>
@@ -96,7 +96,7 @@ function renderStocks(st) {
       <div class="conf"><span>Batte l’indice <b>${pc(x.prob_up, 0)}</b></span><span>${sgn(x.edge)} pt</span></div>
       <div class="cbar"><i style="width:${Math.max(6, x.confidence / maxC * 100)}%"></i></div>
       ${x.few_data ? `<span class="tag">Nuova · ${x.days_of_data} gg di dati</span>` : ""}
-    </div>`).join("");
+    </div></a>`).join("");
   $("stk-sub").textContent = `SU = farà meglio dell'S&P 500 nei prossimi ${st.horizon_days} giorni di borsa (circa un mese), GIÙ = farà peggio. Dalla più ottimista alla più pessimista. Il modello ha imparato da ${st.universe_size} azioni.`;
   $("stk-note").innerHTML = (st.missing.length ? `Nessun dato per: ${st.missing.map(esc).join(", ")}. ` : "") + "Rheinmetall è in euro (Borsa di Francoforte), le altre in dollari. Il numero +/− è di quanti punti la probabilità supera o manca la media: più è vicino a zero, più la previsione è incerta. Un'azione GIÙ può anche salire, ma meno dell'indice.";
 }
