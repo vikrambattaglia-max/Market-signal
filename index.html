@@ -1,15 +1,47 @@
-<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Market Signal</title><link rel="stylesheet" href="style.css"></head><body>
-<header><b>Market Signal</b><nav><a class="on" href="/">Dashboard</a><a href="how.html">Come funziona</a></nav></header>
-<div class="warn"><b>Strumento educativo, non consulenza finanziaria.</b> Nessuna garanzia di risultati. I backtest spesso falliscono dal vivo e vendere allo scoperto può far perdere più di quanto investito.</div>
-<main><div id="wait" class="card mut">Sto costruendo il modello (30–60 secondi la prima volta)…</div>
-<div id="app" hidden>
-<div class="tabs"><button data-m="logistic" class="on">Regressione logistica</button><button data-m="forest">Random forest</button></div>
-<div class="card"><h2>Segnale sull'S&amp;P 500 (SPY)</h2><div id="sig"></div></div>
-<div class="card"><h2>Prezzo di SPY</h2><div id="ch1"></div></div>
-<div class="card"><h2>Probabilità storiche di rialzo (fuori campione)</h2><div id="ch2"></div></div>
-<div class="card"><h2>Backtest: strategia contro buy and hold</h2><div id="bt"></div><div id="btt"></div></div>
-<div class="card"><h2>Accuratezza onesta dei modelli</h2><div id="acc"></div></div>
-<div class="card"><h2>Avvisi sulle notizie</h2><div id="news"></div></div>
-<div class="card"><h2>Azioni volatili nei giorni di ribasso (storico, non previsione)</h2><div id="mov" class="scroll"></div></div>
-<div class="card"><h2>Limiti</h2><p class="mut">Il modello vede solo sette fattori e poche centinaia di mesi: il rischio di sovra-adattamento è alto. Costi, tasse e costi per vendere allo scoperto non sono inclusi. Guerre e pandemie non hanno una storia mensile pulita e restano fuori dal modello.</p></div>
-</div></main><script src="app.js"></script></body></html>
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0c10">
+<title>Market Signal</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="wrap">
+  <a class="brand" href="/"><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#0a0c10" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></span>Market Signal</a>
+  <nav><a class="on" href="/">Dashboard</a><a href="how.html">Come funziona</a></nav>
+</div></header>
+
+<main class="wrap">
+  <section class="hero">
+    <div class="card" id="idx"><div class="loading"><span class="spin"></span>Sto costruendo il modello dell'indice (30–60 secondi la prima volta)…</div></div>
+  </section>
+
+  <div class="sec">
+    <div><h2>Le tue azioni</h2><p id="stk-sub">SU o GIÙ nel prossimo mese, ordinate dalla più ottimista alla più pessimista.</p></div>
+    <div class="summary" id="stk-sum"></div>
+  </div>
+  <div class="grid" id="stk"><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
+  <p class="mut" id="stk-note"></p>
+
+  <div class="sec"><div><h2>Quanto ci azzecca</h2><p>Prove fatte solo con dati del passato, confrontate con "dire sempre SU".</p></div></div>
+  <div class="card" id="acc"><div class="loading"><span class="spin"></span>Calcolo l'accuratezza…</div></div>
+
+  <div class="sec"><div><h2>Indice S&amp;P 500 nel dettaglio</h2><p>Storico, probabilità passate e prova sul passato.</p></div></div>
+  <div class="cols">
+    <div class="card"><h3>Prezzo di SPY</h3><p class="sub">Chiusure mensili</p><div id="ch1"></div></div>
+    <div class="card"><h3>Probabilità di rialzo nel tempo</h3><p class="sub">Calcolate mese per mese solo con il passato. La linea tratteggiata è la base.</p><div id="ch2"></div></div>
+  </div>
+  <div class="card" style="margin-top:16px"><h3>Backtest: segnale contro buy and hold</h3><p class="sub">Sempre investito: rialzo se SU, allo scoperto se GIÙ. Costi di 0,05% a ogni cambio.</p><div id="bt"></div><div id="btt"></div></div>
+
+  <div class="cols" style="margin-top:16px">
+    <div class="card"><h3>Avvisi sulle notizie</h3><p class="sub">Titoli di shock (guerre, pandemie, tassi) trovati per parola chiave.</p><div id="news"><span class="mut">Caricamento…</span></div></div>
+    <div class="card"><h3>Titoli volatili nei giorni di ribasso</h3><p class="sub">Storico degli ultimi 2 anni, non è una previsione.</p><div id="mov" class="scroll"><span class="mut">Caricamento…</span></div></div>
+  </div>
+
+  <footer><b>Strumento educativo, non consulenza finanziaria.</b> Nessuna garanzia di risultati. I modelli vedono pochi fattori e possono sbagliare spesso; i backtest spesso non si ripetono dal vivo; vendere allo scoperto può far perdere più di quanto investito. Costi reali, tasse e prestito titoli non sono inclusi. Dati: Yahoo Finance e FRED.</footer>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

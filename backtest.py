@@ -1,23 +1,19 @@
 """Honest backtest: strategy vs buy and hold (educational, not financial advice).
 
-Signal rule: BUY if P(up) beats the base rate (share of up months seen SO FAR) by a
-margin, SHORT if it is clearly below it, otherwise stay out (see model.thresholds).
+Signal rule: always in the market. LONG if P(up) >= base rate (share of up months
+seen SO FAR), SHORT otherwise (see model.to_signal).
 Costs: a small fee is charged every time the position changes (default 5 bps = 0.05%).
 Not included: taxes, short-borrow fees, slippage, dividends timing. Real results are worse.
 """
 import numpy as np
 import pandas as pd
 
-import model
 
 
-def signals(probs: pd.Series, base: pd.Series, margin: float = model.MARGIN) -> pd.Series:
+def signals(probs: pd.Series, base: pd.Series) -> pd.Series:
     """base: base rate known at each month (past months only, no look-ahead)."""
-    cuts = [model.thresholds(b, margin) for b in base.loc[probs.index]]
-    buy = np.array([c[0] for c in cuts])
-    short = np.array([c[1] for c in cuts])
-    s = np.where(probs.values > buy, 1, np.where(probs.values < short, -1, 0))
-    return pd.Series(s, index=probs.index, name="signal")
+    b = base.loc[probs.index].values
+    return pd.Series(np.where(probs.values >= b, 1, -1), index=probs.index, name="signal")
 
 
 def max_drawdown(equity: pd.Series) -> float:
@@ -53,10 +49,10 @@ def luck_check(sig: pd.Series, next_ret: pd.Series, n: int = 500, seed: int = 0)
 
 
 def run_backtest(probs: pd.Series, next_ret: pd.Series, base: pd.Series,
-                 margin: float = model.MARGIN, cost_bps: float = 5.0) -> dict:
+                 cost_bps: float = 5.0) -> dict:
     p = probs.dropna()
     r = next_ret.loc[p.index]
-    sig = signals(p, base, margin)
+    sig = signals(p, base)
 
     trades = sig.diff().abs().fillna(sig.abs())            # position changes
     strat = sig * r - trades * cost_bps / 10_000
@@ -87,14 +83,14 @@ def run_backtest(probs: pd.Series, next_ret: pd.Series, base: pd.Series,
 
 
 def verdict(res: dict) -> str:
-    """Plain-language summary that never oversells."""
+    """Plain-language summary (Italian, shown on the site) that never oversells."""
     s, b = res["strategy"], res["buy_hold"]
     if s["total_return"] < b["total_return"]:
-        beat = "The strategy earned LESS than simply holding the index."
+        beat = "Il segnale ha guadagnato MENO che tenere semplicemente l'indice."
     else:
-        beat = "The strategy earned more than holding in this backtest, which often does not repeat live."
-    dd = ("Its worst drawdown was smaller." if s["max_drawdown"] > b["max_drawdown"]
-          else "Its worst drawdown was not smaller.")
-    luck = ("Many random strategies did as well, so luck cannot be ruled out."
-            if res["luck_check"] > 0.2 else "Few random strategies did as well.")
+        beat = "Il segnale ha guadagnato più che tenere l'indice in questa prova, ma spesso dal vivo non si ripete."
+    dd = ("La perdita massima è stata più piccola." if s["max_drawdown"] > b["max_drawdown"]
+          else "La perdita massima non è stata più piccola.")
+    luck = ("Molte strategie casuali hanno fatto altrettanto bene: non si può escludere la fortuna."
+            if res["luck_check"] > 0.2 else "Poche strategie casuali hanno fatto altrettanto bene.")
     return f"{beat} {dd} {luck}"

@@ -14,6 +14,7 @@ import features
 import model
 import movers
 import news
+import stocks
 
 log = logging.getLogger("market-signal")
 DISCLAIMER = ("Educational tool, not financial advice. No guarantee of results. "
@@ -80,6 +81,7 @@ def pick(name: str) -> str:
 @app.on_event("startup")
 def startup():
     refresh(force=True)
+    refresh_stocks(force=True)
 
 
 @app.get("/api/status")
@@ -91,10 +93,8 @@ def status():
 def signal(model_name: str = Query("logistic", alias="model")):
     s, name = need(), pick(model_name)
     p, base = s["now"][name], s["base_rate"]
-    buy, short = model.thresholds(base)
     return {"model": name, "prob_up": round(p, 3), "signal": model.to_signal(p, base),
-            "base_rate": round(base, 3), "edge": round(p - base, 3),
-            "buy_above": round(buy, 3), "short_below": round(short, 3), "factors": s["factors"],
+            "base_rate": round(base, 3), "edge": round(p - base, 3), "factors": s["factors"],
             "as_of": s["as_of"], "reports": s["reports"], "disclaimer": DISCLAIMER}
 
 
@@ -116,6 +116,38 @@ def get_news():
         return {"alerts": news.get_alerts(p, base_rate=base), "macro_prob_up": p}
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(502, f"news feed unavailable: {exc}")
+
+
+_ST = {"data": None, "error": None, "t": 0.0, "building": False}
+
+
+def refresh_stocks(force: bool = False):
+    """Same idea as refresh(): build the stock signals in the background."""
+    with _lock:
+        fresh = _ST["data"] and time.time() - _ST["t"] < 3600
+        if _ST["building"] or (fresh and not force):
+            return
+        _ST["building"] = True
+
+    def work():
+        try:
+            _ST.update(data=stocks.get_stocks(), error=None, t=time.time())
+        except Exception as exc:  # noqa: BLE001
+            log.exception("stock build failed")
+            _ST["error"] = str(exc)
+        finally:
+            _ST["building"] = False
+
+    threading.Thread(target=work, daemon=True).start()
+
+
+@app.get("/api/stocks")
+def get_stocks():
+    refresh_stocks()
+    if _ST["data"] is None:
+        status = "error" if _ST["error"] and not _ST["building"] else "loading"
+        raise HTTPException(503, detail={"status": status, "error": _ST["error"]})
+    return {**_ST["data"], "disclaimer": DISCLAIMER}
 
 
 @app.get("/api/movers")

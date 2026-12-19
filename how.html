@@ -1,16 +1,52 @@
-<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Come funziona</title><link rel="stylesheet" href="style.css"></head><body>
-<header><b>Market Signal</b><nav><a href="/">Dashboard</a><a class="on" href="how.html">Come funziona</a></nav></header>
-<div class="warn"><b>Strumento educativo, non consulenza finanziaria.</b> Nessuna garanzia di risultati. I backtest spesso falliscono dal vivo e vendere allo scoperto può far perdere più di quanto investito.</div>
-<main><h1>Come funziona</h1>
-<div class="card"><h2>I sette fattori</h2><ul>
-<li><b>Momentum a 6 mesi</b> (offerta e domanda): se il prezzo sale da mesi, spesso continua, ma non sempre.</li>
-<li><b>Andamento dei volumi</b> (offerta e domanda): volumi più alti del solito segnalano più interesse o più paura.</li>
-<li><b>VIX</b> (sentiment): l'indice della paura. Valori alti = mercato nervoso.</li>
-<li><b>Curva dei rendimenti</b> (economia): quando si inverte, storicamente precede le recessioni.</li>
-<li><b>Variazione dei tassi Fed</b> (politica monetaria): tassi in salita raffreddano l'economia.</li>
-<li><b>Inflazione</b> (economia): se è alta, le banche centrali tendono ad alzare i tassi.</li>
-<li><b>Disoccupazione</b> (economia): se sale, di solito l'economia rallenta.</li></ul></div>
-<div class="card"><h2>Come si evita di barare</h2><p>I dati macro sono ritardati di un mese, perché vengono pubblicati in ritardo. Il modello si allena mese per mese solo sul passato (walk-forward). Il backtest mostra anche drawdown e un controllo della fortuna.</p></div>
-<div class="card"><h2>Notizie e shock</h2><p>Guerre e pandemie non hanno una storia mensile pulita, quindi non sono nel modello. Un feed di notizie cerca parole chiave e mostra cosa è successo di solito ai mercati, poi controlla se il modello macro è d'accordo. Può sbagliare: è uno spunto, non un segnale.</p></div>
-<div class="card"><h2>Limiti</h2><p>Pochi dati, molti rischi di sovra-adattamento, nessun costo reale incluso. Il modello non garantisce nulla e non va usato per investire soldi veri.</p></div>
-</main></body></html>
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0c10">
+<title>Come funziona · Market Signal</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="wrap">
+  <a class="brand" href="/"><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#0a0c10" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></span>Market Signal</a>
+  <nav><a href="/">Dashboard</a><a class="on" href="how.html">Come funziona</a></nav>
+</div></header>
+<main class="wrap prose">
+<h1>Come funziona</h1>
+<p class="mut">Due modelli: uno per l'indice S&amp;P 500, uno per le singole azioni. Tutti e due dicono sempre SU o GIÙ per il prossimo mese.</p>
+
+<div class="card"><h2>SU o GIÙ rispetto alla base</h2>
+<p>La borsa sale più spesso di quanto scenda: l'S&amp;P 500 è salito in circa il 60–65% dei mesi. Un modello che dice "SU" ogni volta che la probabilità supera il 50% direbbe quasi sempre SU senza aver capito niente.</p>
+<p>Per questo il segnale confronta la probabilità con la base: <b>SU</b> vuol dire che il modello è più ottimista del solito, <b>GIÙ</b> che è più pessimista. Il numero +/− accanto dice di quanto: vicino a zero significa previsione incerta.</p></div>
+
+<div class="card"><h2>Indice: i sette fattori (mensili)</h2><ul>
+<li><b>Momentum a 6 mesi</b>: se il prezzo sale da mesi, spesso continua, ma non sempre.</li>
+<li><b>Volumi</b>: volumi più alti del solito segnalano più interesse o più paura.</li>
+<li><b>VIX</b>: l'indice della paura. Valori alti = mercato nervoso.</li>
+<li><b>Curva dei rendimenti</b>: quando si inverte, storicamente precede le recessioni.</li>
+<li><b>Variazione dei tassi Fed</b>: tassi in salita raffreddano l'economia.</li>
+<li><b>Inflazione</b>: se è alta, le banche centrali tendono ad alzare i tassi.</li>
+<li><b>Disoccupazione</b>: se sale, di solito l'economia rallenta.</li></ul></div>
+
+<div class="card"><h2>Azioni: un modello per tutte (giornaliero)</h2>
+<p>Un'unica regressione logistica impara da tutte le azioni insieme, dal 2012 a oggi, e prevede se il prezzo sarà più alto tra 21 giorni di borsa. Fattori:</p>
+<ul>
+<li><b>Rendimento a 5 e 20 giorni</b>: slancio di breve periodo.</li>
+<li><b>Volatilità a 20 giorni</b>: quanto si muove il titolo.</li>
+<li><b>Distanza dalla media a 20 giorni</b>: il prezzo è "tirato" o no.</li>
+<li><b>S&amp;P 500 a 20 giorni e VIX</b>: l'umore del mercato.</li></ul>
+<p>Tutti i fattori usano al massimo 20 giorni, così si possono valutare anche Anthropic e SpaceX, quotate da poco. Per loro però il modello ha visto pochissima storia: il segnale è molto meno affidabile.</p></div>
+
+<div class="card"><h2>Come si evita di barare</h2>
+<p>I dati macro sono ritardati di un mese, perché vengono pubblicati in ritardo. L'indice si allena mese per mese solo sul passato; le azioni anno per anno, lasciando un mese di distacco tra i dati di allenamento e quelli di prova. Le accuratezze sulla dashboard vengono da queste prove e sono confrontate con "dire sempre SU".</p></div>
+
+<div class="card"><h2>Notizie e shock</h2>
+<p>Guerre e pandemie non hanno una storia pulita, quindi non sono nei modelli. Un feed di notizie cerca parole chiave e mostra cosa è successo di solito ai mercati. Può sbagliare: è uno spunto, non un segnale.</p></div>
+
+<div class="card"><h2>Limiti</h2>
+<p>Prevedere la borsa a un mese è difficilissimo: anche un buon modello sbaglia spesso. Pochi fattori, rischio di sovra-adattamento, nessun costo reale incluso. Non va usato per investire soldi veri.</p></div>
+<footer><b>Strumento educativo, non consulenza finanziaria.</b> Nessuna garanzia di risultati.</footer>
+</main>
+</body>
+</html>

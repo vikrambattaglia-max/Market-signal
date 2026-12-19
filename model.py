@@ -70,19 +70,18 @@ def predict_latest(X, y, latest, name: str = "logistic") -> float:
     return float(model.predict_proba(latest)[0, 1])
 
 
-MARGIN = 0.05      # how far above the base rate P(up) must be to say BUY
-SHORT_MAX = 0.45   # SHORT only when the model really expects a fall (P(up) below this)
+NEWS_MARGIN = 0.05  # only for news alerts: how far from the base rate counts as "clear"
 
 
-def thresholds(base_rate: float, margin: float = MARGIN) -> tuple[float, float]:
-    """BUY/SHORT cut-offs relative to how often the market rises anyway.
+def thresholds(base_rate: float, margin: float = NEWS_MARGIN) -> tuple[float, float]:
+    """Cut-offs around the base rate (used by the news check)."""
+    return base_rate + margin, base_rate - margin
 
-    SPY rises in ~60-65% of months, so a fixed 60% cut-off said BUY almost always:
-    the model was just repeating the base rate. Now it must beat the base rate.
+
+def to_signal(p: float, base_rate: float) -> str:
+    """Always UP or DOWN, never 'stay out'.
+
+    SPY rises in ~60-65% of months, so comparing with 50% would say UP almost always.
+    UP means: the model is MORE optimistic than the usual share of up months.
     """
-    return base_rate + margin, min(base_rate - margin, SHORT_MAX)
-
-
-def to_signal(p: float, base_rate: float, margin: float = MARGIN) -> str:
-    buy, short = thresholds(base_rate, margin)
-    return "BUY" if p > buy else "SHORT" if p < short else "STAY OUT"
+    return "UP" if p >= base_rate else "DOWN"
