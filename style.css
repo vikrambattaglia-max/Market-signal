@@ -19,7 +19,7 @@ header .wrap{display:flex;align-items:center;justify-content:space-between;heigh
 .logo{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,var(--up),var(--acc));display:grid;place-items:center}
 .logo svg{width:18px;height:18px}
 nav{white-space:nowrap}nav a{color:var(--mut);margin-left:16px;font-size:14px;font-weight:500}
-@media(max-width:420px){nav a{margin-left:12px;font-size:13px}.brand{font-size:16px}}nav a.on{color:var(--fg)}
+@media(max-width:520px){nav a{margin-left:12px;font-size:13px}.brand .bt{display:none}}nav a.on{color:var(--fg)}
 
 /* hero */
 .hero{margin:22px 0 8px}
@@ -89,8 +89,8 @@ svg.chart{width:100%;height:auto;display:block}
 .legend i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
 table{width:100%;border-collapse:collapse;font-size:14px}
 th{font-size:12px;font-weight:600;color:var(--mut);text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
-td{padding:9px 6px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:13px}
-td:first-child{font-family:inherit;font-size:14px}
+td{padding:9px 6px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:13px;white-space:nowrap}
+td:first-child{font-family:inherit;font-size:14px;white-space:normal}
 tr:last-child td{border-bottom:0}
 .scroll{overflow-x:auto}
 .verdict{margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--bg2);border:1px solid var(--line);font-size:14px}
@@ -110,3 +110,11 @@ footer{margin:40px 0 30px;padding-top:18px;border-top:1px solid var(--line);colo
 /* how page */
 .prose{max-width:760px}.prose h1{font-size:34px;letter-spacing:-.03em;margin:30px 0 6px}
 .prose .card{margin:14px 0}.prose h2{font-size:17px;margin:0 0 10px}.prose li{margin:7px 0}.prose p{margin:0 0 8px}
+
+/* portfolio */
+.pfnum{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+@media(max-width:700px){.pfnum{grid-template-columns:1fr 1fr}}
+.pfnum .v.pos,.pos{color:var(--up)}.pfnum .v.neg,.neg{color:var(--down)}
+.side{font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px}
+.side.L{background:var(--up-bg);color:var(--up)}.side.S{background:var(--down-bg);color:var(--down)}
+@media(max-width:560px){.hm{display:none}}

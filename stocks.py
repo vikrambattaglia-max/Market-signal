@@ -157,7 +157,16 @@ def predict(panel: pd.DataFrame) -> dict:
         "stocks": out,
         "report": walk_forward_report(train),
         "missing": [t for t in STOCKS if t not in {r["ticker"] for r in out}],
+        "paper": safe_paper(panel),
     }
+
+
+def safe_paper(panel):
+    try:
+        return paper(panel)
+    except Exception:  # noqa: BLE001  the signals still work if the portfolio fails
+        log.exception("paper portfolio failed")
+        return None
 
 
 def get_stocks(ttl: int = 3600) -> dict:
@@ -169,3 +178,85 @@ def get_stocks(ttl: int = 3600) -> dict:
         return predict(build_panel(px))
 
     return data._cached("stocks", ttl, build)
+
+
+# ---------------------------------------------------------------- paper portfolio
+CASH = 10_000.0
+COST = 0.001            # 0.1% of the portfolio charged at every monthly rebalance
+FORWARD_START = "2026-12-01"
+PAST_MONTHS = 12
+
+
+def _px_at(closes: pd.Series, d: pd.Timestamp):
+    s = closes.loc[:d].dropna()
+    return float(s.iloc[-1]) if len(s) else None
+
+
+def _calls_at(panel: pd.DataFrame, cal: pd.DatetimeIndex, d: pd.Timestamp) -> dict:
+    """UP/DOWN for every stock at date d, using a model trained only on data whose
+    one-month outcome was already known on d (no look-ahead)."""
+    i = cal.get_indexer([d])[0]
+    cutoff = cal[max(0, i - HORIZON - 1)]
+    tr = panel[(panel["date"] <= cutoff)].dropna(subset=FEATURES + ["fwd"]).copy()
+    tr["up"] = (tr["fwd"] > 0).astype(int)
+    model = make_model().fit(tr[FEATURES], tr["up"])
+    base = tr["up"].mean()
+    calls = {}
+    for t, g in panel[panel["date"] <= d].groupby("ticker"):
+        g = g.dropna(subset=FEATURES)
+        if g.empty or (d - g["date"].iloc[-1]).days > 7:
+            continue
+        p = model.predict_proba(g[FEATURES].iloc[[-1]])[0, 1]
+        calls[t] = 1 if p >= base else -1
+    return calls
+
+
+def _run(panel, cal, closes, dates, as_of):
+    """Equal weight per stock: long if UP, short if DOWN. Benchmark: long all of them."""
+    strat, bench, periods, opened = [CASH], [CASH], [], []
+    ends = list(dates[1:]) + [as_of]
+    for d, e in zip(dates, ends):
+        if e <= d:
+            continue
+        calls = _calls_at(panel, cal, d)
+        rows = []
+        for t, side in calls.items():
+            a, b = _px_at(closes[t], d), _px_at(closes[t], e)
+            if a and b:
+                rows.append((t, side, a, b, b / a - 1))
+        if not rows:
+            continue
+        r_s = float(np.mean([s * r for _, s, _, _, r in rows])) - COST
+        r_b = float(np.mean([r for *_, r in rows]))
+        strat.append(round(strat[-1] * (1 + r_s), 2))
+        bench.append(round(bench[-1] * (1 + r_b), 2))
+        periods.append({"from": d.strftime("%Y-%m-%d"), "to": e.strftime("%Y-%m-%d"),
+                        "n": len(rows), "longs": sum(s > 0 for _, s, *_ in rows),
+                        "shorts": sum(s < 0 for _, s, *_ in rows),
+                        "strat": round(r_s, 4), "bench": round(r_b, 4)})
+        opened = rows
+    out_dates = [p["from"] for p in periods] + ([periods[-1]["to"]] if periods else [])
+    return {"dates": out_dates, "strat": strat, "bench": bench, "periods": periods}, opened
+
+
+def paper(panel: pd.DataFrame) -> dict:
+    closes = {t: g.set_index("date")["close"] for t, g in panel.groupby("ticker")}
+    cal = pd.DatetimeIndex(sorted(panel.loc[panel["ticker"] == "AAPL", "date"]))
+    as_of = cal[-1]
+    firsts = pd.Series(cal, index=cal).groupby([cal.year, cal.month]).first()
+    firsts = pd.DatetimeIndex(firsts.values)
+
+    past_dates = firsts[firsts <= as_of][-(PAST_MONTHS + 1):-1]
+    past_end = firsts[firsts <= as_of][-1]
+    past, _ = _run(panel, cal, closes, past_dates, past_end)
+
+    fwd_dates = firsts[firsts >= pd.Timestamp(FORWARD_START)]
+    forward, rows = _run(panel, cal, closes, fwd_dates, as_of)
+    forward["start"] = fwd_dates[0].strftime("%Y-%m-%d") if len(fwd_dates) else None
+    forward["open"] = [{
+        "ticker": t, "name": STOCKS[t], "side": s, "entry": round(a, 2), "now": round(b, 2),
+        "ret": round(r, 4), "pnl": round(s * r, 4),
+        "currency": "EUR" if t.endswith(".DE") else "USD",
+    } for t, s, a, b, r in sorted(rows, key=lambda x: -x[1] * x[4])]
+    return {"as_of": as_of.strftime("%Y-%m-%d"), "cash": CASH, "cost": COST,
+            "forward": forward, "past": past}

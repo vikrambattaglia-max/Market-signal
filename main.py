@@ -150,6 +150,15 @@ def get_stocks():
     return {**_ST["data"], "disclaimer": DISCLAIMER}
 
 
+@app.get("/api/paper")
+def get_paper():
+    refresh_stocks()
+    if _ST["data"] is None or not _ST["data"].get("paper"):
+        status = "error" if _ST["error"] and not _ST["building"] else "loading"
+        raise HTTPException(503, detail={"status": status, "error": _ST["error"]})
+    return {**_ST["data"]["paper"], "disclaimer": DISCLAIMER}
+
+
 @app.get("/api/movers")
 def get_movers():
     try:
@@ -173,6 +182,16 @@ def home():
 @app.get("/how.html")
 def how():
     return page("how.html", "text/html")
+
+
+@app.get("/portafoglio.html")
+def portfolio_page():
+    return page("portafoglio.html", "text/html")
+
+
+@app.get("/portfolio.js")
+def portfolio_js():
+    return page("portfolio.js", "text/javascript")
 
 
 @app.get("/style.css")

@@ -120,8 +120,10 @@ async function loadStocks() {
   STOCKS = await api("/api/stocks"); renderStocks(STOCKS); if (SIG) renderAcc(SIG, STOCKS);
 }
 
-retry(loadIndex, $("idx"), "Sto costruendo il modello dell'indice (30–60 secondi la prima volta)…");
-retry(loadStocks, $("stk-note"), "Scarico i prezzi e alleno il modello delle azioni (circa un minuto)…");
-api("/api/news").then(renderNews).catch(() => $("news").innerHTML = '<span class="mut">Feed non disponibile.</span>');
-api("/api/movers").then(renderMovers).catch(() => $("mov").innerHTML = '<span class="mut">Dati non disponibili.</span>');
-setInterval(() => { loadIndex().catch(() => {}); loadStocks().catch(() => {}); }, 300000);
+if ($("idx")) {
+  retry(loadIndex, $("idx"), "Sto costruendo il modello dell'indice (30–60 secondi la prima volta)…");
+  retry(loadStocks, $("stk-note"), "Scarico i prezzi e alleno il modello delle azioni (circa un minuto)…");
+  api("/api/news").then(renderNews).catch(() => $("news").innerHTML = '<span class="mut">Feed non disponibile.</span>');
+  api("/api/movers").then(renderMovers).catch(() => $("mov").innerHTML = '<span class="mut">Dati non disponibili.</span>');
+  setInterval(() => { loadIndex().catch(() => {}); loadStocks().catch(() => {}); }, 300000);
+}
