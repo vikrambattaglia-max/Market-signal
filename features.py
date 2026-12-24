@@ -25,6 +25,21 @@ import pandas as pd
 
 FEATURES = ["mom6", "vol_trend", "vix", "curve", "d_ff", "infl", "d_unr"]
 CANDIDATES = ["vrp", "baa", "ma10"]
+# Result of select_features measured by the live site on 2026-12-24 (real data).
+# baa was chosen on 2013-2023 but made the 2024-2026 check WORSE (Brier 0.2291 vs
+# 0.2218), so no candidate is used live. Recomputing took ~13 minutes on the free
+# server; set RESELECT=1 to run it again.
+SELECTION_RESULT = {
+    "added": [], "chosen_on_2013_2023": ["baa"], "tried": CANDIDATES,
+    "steps": [{"set": "base", "brier": 0.2285}, {"try": "vrp", "brier": 0.2332},
+              {"try": "baa", "brier": 0.2245}, {"try": "ma10", "brier": 0.2291},
+              {"try": "baa+vrp", "brier": 0.2291}, {"try": "baa+ma10", "brier": 0.2256}],
+    "with": {"selection": {"months": 119, "accuracy": 0.672, "brier": 0.2245},
+             "holdout": {"months": 35, "accuracy": 0.657, "brier": 0.2291}},
+    "without": {"selection": {"months": 119, "accuracy": 0.664, "brier": 0.2285},
+                "holdout": {"months": 35, "accuracy": 0.657, "brier": 0.2218}},
+    "verdict": "rejected_on_holdout",
+}
 
 
 def build_features(df: pd.DataFrame, cols=None):

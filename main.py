@@ -1,6 +1,7 @@
 """FastAPI app: ties the modules together and serves the site (educational only)."""
 import importlib
 import logging
+import os
 import threading
 import time
 from pathlib import Path
@@ -37,19 +38,18 @@ def build_state():
     """Yields the state twice: first with the fast logistic model, so the page can show
     something, then complete with the random forest."""
     df = data.monthly_dataset()
-    cols, steps = model.select_features(df, features.FEATURES, features.CANDIDATES, features.build_features)
-    X, y, nr, latest = features.build_features(df, cols)
-    Xb, yb, _, _ = features.build_features(df)
+    X, y, nr, latest = features.build_features(df)
     base_wf = y.expanding().mean().shift(1)   # share of up months known at each date
     probs = {"logistic": model.walk(X, y, "logistic")}
-    pb = model.walk(Xb, yb, "logistic")
-    selection = {
-        "added": [c for c in cols if c not in features.FEATURES],
-        "tried": features.CANDIDATES, "steps": steps,
-        "with": model.split_report(y, probs["logistic"]),
-        "without": model.split_report(yb, pb),
-    }
-    log.warning("index factor selection: %s", selection)
+    selection = features.SELECTION_RESULT
+    if os.environ.get("RESELECT") == "1":   # slow: re-run the factor test on fresh data
+        cols, steps = model.select_features(df, features.FEATURES, features.CANDIDATES, features.build_features)
+        Xc, yc, _, _ = features.build_features(df, cols)
+        selection = {"added": [], "chosen_on_2013_2023": [c for c in cols if c not in features.FEATURES],
+                     "tried": features.CANDIDATES, "steps": steps,
+                     "with": model.split_report(yc, model.walk(Xc, yc, "logistic")),
+                     "without": model.split_report(y, probs["logistic"])}
+        log.warning("index factor selection: %s", selection)
     idx = probs["logistic"].dropna().index
     clean = lambda s: [None if v != v else round(float(v), 3) for v in s.loc[idx]]
 

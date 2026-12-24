@@ -74,13 +74,14 @@ const NEWF = {vrp: "premio volatilità", baa: "spread del credito", ma10: "media
 function selBoxes(s, box) {
   if (!s) return "";
   const w = s.with.holdout, wo = s.without.holdout;
-  return box("Fattori nuovi tenuti", s.added.length ? s.added.length + " su " + s.tried.length : "nessuno", s.added.length ? s.added.map(k => NEWF[k] || k).join(", ") : "nessuno ha aiutato fino al 2023") +
-    box("Verifica 2024–oggi", pc(w.accuracy, 0), `senza i nuovi: ${pc(wo.accuracy, 0)} · ${w.months} mesi`);
+  const ch = s.chosen_on_2013_2023 || s.added;
+  return box("Fattori nuovi tenuti", s.added.length ? s.added.map(k => NEWF[k] || k).join(", ") : "nessuno", ch.length && !s.added.length ? `${ch.map(k => NEWF[k] || k).join(", ")}: scelto, poi bocciato alla verifica` : "su " + s.tried.length + " provati") +
+    box("Verifica 2024–oggi · Brier", num(w.brier, 3), `senza: ${num(wo.brier, 3)} (più basso è meglio)`);
 }
 function selText(s) {
   if (!s) return "";
   const w = s.with.holdout, wo = s.without.holdout;
-  return `<p class="mut" style="margin:10px 0 0">Abbiamo provato ${s.tried.map(k => NEWF[k] || k).join(", ")}. Un fattore resta solo se migliora le previsioni sugli anni fino al 2023; il 2024–oggi serve solo a verificare. Brier di verifica: ${num(w.brier, 3)} con, ${num(wo.brier, 3)} senza (più basso è meglio). ${w.months} mesi sono pochi: differenze piccole possono essere caso.</p>`;
+  return `<p class="mut" style="margin:10px 0 0">Abbiamo provato ${s.tried.map(k => NEWF[k] || k).join(", ")}. Sugli anni fino al 2023 ha aiutato solo lo spread del credito, ma sul 2024–oggi ha peggiorato le previsioni (Brier ${num(w.brier, 3)} contro ${num(wo.brier, 3)}; accuratezza uguale, ${pc(w.accuracy, 1)}). Per questo il modello usa i sette fattori di prima. ${w.months} mesi di verifica sono pochi, ma un fattore che non regge la verifica non va tenuto.</p>`;
 }
 function renderAcc(sig, st) {
   const r = sig.reports[M], box = (k, v, sub, cls = "") => `<div class="stat"><div class="k">${k}</div><div class="v ${cls}">${v}</div><div class="s">${sub}</div></div>`;
