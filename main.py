@@ -20,8 +20,8 @@ class Lazy:
         return getattr(importlib.import_module(self._name), attr)
 
 
-backtest, data, features, model, movers, news, oppenheimer, quote, stocks = map(
-    Lazy, ["backtest", "data", "features", "model", "movers", "news", "oppenheimer", "quote", "stocks"])
+backtest, data, features, model, movers, news, quote, stocks = map(
+    Lazy, ["backtest", "data", "features", "model", "movers", "news", "quote", "stocks"])
 
 log = logging.getLogger("market-signal")
 DISCLAIMER = ("Educational tool, not financial advice. No guarantee of results. "
@@ -42,11 +42,6 @@ def build_state():
     probs = {"logistic": model.walk(X, y, "logistic")}
     idx = probs["logistic"].dropna().index
     clean = lambda s: [None if v != v else round(float(v), 3) for v in s.loc[idx]]
-    # same months, same model, without the Oppenheimer factor: shows if it really helps
-    X0, latest0 = X.drop(columns="oppen"), latest.drop(columns="oppen")
-    cycle = {**oppenheimer.snapshot(df),
-             "prob_without": {"logistic": round(model.predict_latest(X0, y, latest0), 3)},
-             "reports_without": {"logistic": model.accuracy_report(y, model.walk(X0, y, "logistic"))}}
 
     def state():
         return {
@@ -55,7 +50,6 @@ def build_state():
             "now": {n: model.predict_latest(X, y, latest, n) for n in probs},
             "factors": {k: round(float(v), 4) for k, v in latest.iloc[0].items()},
             "reports": {n: model.accuracy_report(y, probs[n]) for n in probs},
-            "cycle": cycle,
             "backtests": {n: backtest.run_backtest(probs[n], nr, base_wf) for n in probs},
             "chart": {"dates": [d.strftime("%Y-%m") for d in idx],
                       "close": [round(float(v), 2) for v in df["close"].reindex(idx)],
@@ -127,7 +121,7 @@ def signal(model_name: str = Query("logistic", alias="model")):
     p, base = s["now"][name], s["base_rate"]
     return {"model": name, "prob_up": round(p, 3), "signal": model.to_signal(p, base),
             "base_rate": round(base, 3), "edge": round(p - base, 3), "factors": s["factors"],
-            "as_of": s["as_of"], "reports": s["reports"], "cycle": s["cycle"], "disclaimer": DISCLAIMER}
+            "as_of": s["as_of"], "reports": s["reports"], "disclaimer": DISCLAIMER}
 
 
 @app.get("/api/chart")

@@ -3,9 +3,9 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const pc = (v, d = 1) => (v * 100).toFixed(d).replace(".", ",") + "%";
 const sgn = (v, d = 1) => (v >= 0 ? "+" : "−") + Math.abs(v * 100).toFixed(d).replace(".", ",");
 const LBL = {UP: "SU", DOWN: "GIÙ"}, ARW = {UP: "↑", DOWN: "↓"};
-const FACT = {mom6: "Momentum 6m", vol_trend: "Volumi", vix: "VIX", curve: "Curva 10a−2a", d_ff: "Δ tassi Fed 6m", infl: "Inflazione", d_unr: "Δ disoccupazione 6m", oppen: "Ciclo Oppenheimer"};
+const FACT = {mom6: "Momentum 6m", vol_trend: "Volumi", vix: "VIX", curve: "Curva 10a−2a", d_ff: "Δ tassi Fed 6m", infl: "Inflazione", d_unr: "Δ disoccupazione 6m"};
 const num = (v, d) => v.toFixed(d).replace(".", ",");
-const FFMT = {mom6: v => sgn(v) + "%", vol_trend: v => sgn(v, 0) + "%", vix: v => num(v, 1), curve: v => num(v, 2), d_ff: v => (v >= 0 ? "+" : "") + num(v, 2), infl: v => pc(v), d_unr: v => (v >= 0 ? "+" : "") + num(v, 1), oppen: v => Math.round(v * 6) + "/6"};
+const FFMT = {mom6: v => sgn(v) + "%", vol_trend: v => sgn(v, 0) + "%", vix: v => num(v, 1), curve: v => num(v, 2), d_ff: v => (v >= 0 ? "+" : "") + num(v, 2), infl: v => pc(v), d_unr: v => (v >= 0 ? "+" : "") + num(v, 1)};
 let M = "logistic";
 
 async function api(u) {
@@ -54,11 +54,6 @@ function spark(v, cls) {
 }
 
 /* ---------- index ---------- */
-function cycleText(sig) {
-  const c = sig.cycle; if (!c) return "";
-  const q = c.parts, w = c.prob_without[M];   // the comparison exists only for the logistic model
-  return `<p class="mut" style="margin:10px 0 0"><b>Ciclo Oppenheimer: ${c.points} su ${c.max}</b> (più è alto, più il ciclo è fragile). Curva ${num(q.curve.value, 2)}: ${q.curve.points} · disoccupazione ${num(q.unrate.value, 1)}%: ${q.unrate.points} · core PCE ${num(q.core_pce.value, 1)}%: ${q.core_pce.points}. ${w != null ? `Senza questo fattore la probabilità sarebbe ${pc(w)}.` : ""}</p>`;
-}
 function renderIndex(sig) {
   const k = sig.signal, p = sig.prob_up, b = sig.base_rate;
   const pos = Math.max(2, Math.min(98, 50 + (p - b) * 250)); // centred on the base rate, ±20 points fill the bar
@@ -71,7 +66,7 @@ function renderIndex(sig) {
     </div><div>
     <div class="factors">${Object.entries(sig.factors).map(([a, v]) => `<span class="chip">${esc(FACT[a] || a)} <b>${FFMT[a] ? FFMT[a](v) : v}</b></span>`).join("")}</div>
     <div class="tabs">${["logistic", "forest"].map(m => `<button data-m="${m}" class="${m === M ? "on" : ""}">${m === "logistic" ? "Logistica" : "Random forest"}</button>`).join("")}</div>
-    <p class="mut" style="margin:10px 0 0">Fattori che il modello sta guardando. Dati aggiornati a ${esc(sig.as_of)}.</p>${cycleText(sig)}</div></div>`;
+    <p class="mut" style="margin:10px 0 0">Fattori che il modello sta guardando. Dati aggiornati a ${esc(sig.as_of)}.</p></div></div>`;
   document.querySelectorAll("[data-m]").forEach(btn => btn.onclick = () => { M = btn.dataset.m; btn.textContent = "Calcolo…"; retry(loadIndex); });
 }
 
@@ -87,7 +82,6 @@ function renderAcc(sig, st) {
   $("acc").innerHTML = `<div class="eyebrow">S&amp;P 500</div><div class="stats">
       ${box("Indice · accuratezza", pc(r.accuracy, 0), `se dicesse sempre SU: ${pc(r.baseline_always_up, 0)}`)}
       ${box("Indice · Brier", String(r.brier).replace(".", ","), "0,25 = tirare una moneta")}
-      ${sig.cycle && sig.cycle.reports_without[M] ? box("Senza Oppenheimer", pc(sig.cycle.reports_without[M].accuracy, 1), `con: ${pc(r.accuracy, 1)} · Brier senza: ${String(sig.cycle.reports_without[M].brier).replace(".", ",")}`) : ""}
     </div>
     <div class="eyebrow" style="margin-top:18px">Azioni · verificato su ${ev && ev.holdout_years ? ev.holdout_years : "…"}, anni mai usati per costruire il modello</div>
     <div class="stats">${stockBoxes}</div>

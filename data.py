@@ -23,7 +23,6 @@ FRED_SERIES = {
     "unrate": "UNRATE",       # unemployment
     "curve": "T10Y2Y",        # yield curve (10y minus 2y)
     "vix": "VIXCLS",          # fear / sentiment
-    "pce_core": "PCEPILFE",   # core PCE price index (Oppenheimer cycle factor)
 }
 
 _cache: dict = {}
@@ -102,7 +101,7 @@ def fetch_prices(tickers, start: str = START, period: str | None = None) -> pd.D
 def monthly_dataset(ttl: int = 3600) -> pd.DataFrame:
     """Monthly table: SPY close and volume + the macro series.
 
-    Columns: close, volume, fedfunds, cpi, unrate, curve, vix, pce_core.
+    Columns: close, volume, fedfunds, cpi, unrate, curve, vix.
     Index: month-end dates. Cached for `ttl` seconds.
     """
 

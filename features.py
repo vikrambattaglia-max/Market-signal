@@ -7,7 +7,6 @@ Factor groups:
   economy          -> curve (10y-2y), infl (CPI year over year), d_unr (unemployment change, 6m)
   sentiment        -> vix
   monetary policy  -> d_ff (Fed funds change, 6m)
-  market cycle     -> oppen (Oppenheimer fragility score, 0 to 1, see oppenheimer.py)
 News shocks (war, pandemic) have no clean monthly history, so they are NOT model
 features: they drive the live alerts in news.py instead.
 
@@ -16,9 +15,8 @@ is shifted by 1 month. Price features are known at month end and are not shifted
 """
 import pandas as pd
 
-import oppenheimer
 
-FEATURES = ["mom6", "vol_trend", "vix", "curve", "d_ff", "infl", "d_unr", "oppen"]
+FEATURES = ["mom6", "vol_trend", "vix", "curve", "d_ff", "infl", "d_unr"]
 
 
 def build_features(df: pd.DataFrame):
@@ -40,7 +38,6 @@ def build_features(df: pd.DataFrame):
     macro["d_ff"] = df["fedfunds"] - df["fedfunds"].shift(6)
     macro["infl"] = df["cpi"].pct_change(12)
     macro["d_unr"] = df["unrate"] - df["unrate"].shift(6)
-    macro["oppen"] = oppenheimer.score(df)
     feat = feat.join(macro.shift(1))
 
     feat = feat[FEATURES]
