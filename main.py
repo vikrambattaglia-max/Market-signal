@@ -37,9 +37,19 @@ def build_state():
     """Yields the state twice: first with the fast logistic model, so the page can show
     something, then complete with the random forest."""
     df = data.monthly_dataset()
-    X, y, nr, latest = features.build_features(df)
+    cols, steps = model.select_features(df, features.FEATURES, features.CANDIDATES, features.build_features)
+    X, y, nr, latest = features.build_features(df, cols)
+    Xb, yb, _, _ = features.build_features(df)
     base_wf = y.expanding().mean().shift(1)   # share of up months known at each date
     probs = {"logistic": model.walk(X, y, "logistic")}
+    pb = model.walk(Xb, yb, "logistic")
+    selection = {
+        "added": [c for c in cols if c not in features.FEATURES],
+        "tried": features.CANDIDATES, "steps": steps,
+        "with": model.split_report(y, probs["logistic"]),
+        "without": model.split_report(yb, pb),
+    }
+    log.warning("index factor selection: %s", selection)
     idx = probs["logistic"].dropna().index
     clean = lambda s: [None if v != v else round(float(v), 3) for v in s.loc[idx]]
 
@@ -50,6 +60,7 @@ def build_state():
             "now": {n: model.predict_latest(X, y, latest, n) for n in probs},
             "factors": {k: round(float(v), 4) for k, v in latest.iloc[0].items()},
             "reports": {n: model.accuracy_report(y, probs[n]) for n in probs},
+            "selection": selection,
             "backtests": {n: backtest.run_backtest(probs[n], nr, base_wf) for n in probs},
             "chart": {"dates": [d.strftime("%Y-%m") for d in idx],
                       "close": [round(float(v), 2) for v in df["close"].reindex(idx)],
@@ -121,7 +132,7 @@ def signal(model_name: str = Query("logistic", alias="model")):
     p, base = s["now"][name], s["base_rate"]
     return {"model": name, "prob_up": round(p, 3), "signal": model.to_signal(p, base),
             "base_rate": round(base, 3), "edge": round(p - base, 3), "factors": s["factors"],
-            "as_of": s["as_of"], "reports": s["reports"], "disclaimer": DISCLAIMER}
+            "as_of": s["as_of"], "reports": s["reports"], "selection": s.get("selection"), "disclaimer": DISCLAIMER}
 
 
 @app.get("/api/chart")

@@ -3,9 +3,9 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const pc = (v, d = 1) => (v * 100).toFixed(d).replace(".", ",") + "%";
 const sgn = (v, d = 1) => (v >= 0 ? "+" : "−") + Math.abs(v * 100).toFixed(d).replace(".", ",");
 const LBL = {UP: "SU", DOWN: "GIÙ"}, ARW = {UP: "↑", DOWN: "↓"};
-const FACT = {mom6: "Momentum 6m", vol_trend: "Volumi", vix: "VIX", curve: "Curva 10a−2a", d_ff: "Δ tassi Fed 6m", infl: "Inflazione", d_unr: "Δ disoccupazione 6m"};
+const FACT = {mom6: "Momentum 6m", vol_trend: "Volumi", vix: "VIX", curve: "Curva 10a−2a", d_ff: "Δ tassi Fed 6m", infl: "Inflazione", d_unr: "Δ disoccupazione 6m", vrp: "Premio volatilità", baa: "Spread credito Baa", ma10: "Vs media 10 mesi"};
 const num = (v, d) => v.toFixed(d).replace(".", ",");
-const FFMT = {mom6: v => sgn(v) + "%", vol_trend: v => sgn(v, 0) + "%", vix: v => num(v, 1), curve: v => num(v, 2), d_ff: v => (v >= 0 ? "+" : "") + num(v, 2), infl: v => pc(v), d_unr: v => (v >= 0 ? "+" : "") + num(v, 1)};
+const FFMT = {mom6: v => sgn(v) + "%", vol_trend: v => sgn(v, 0) + "%", vix: v => num(v, 1), curve: v => num(v, 2), d_ff: v => (v >= 0 ? "+" : "") + num(v, 2), infl: v => pc(v), d_unr: v => (v >= 0 ? "+" : "") + num(v, 1), vrp: v => num(v, 1), baa: v => num(v, 2), ma10: v => sgn(v) + "%"};
 let M = "logistic";
 
 async function api(u) {
@@ -70,6 +70,18 @@ function renderIndex(sig) {
   document.querySelectorAll("[data-m]").forEach(btn => btn.onclick = () => { M = btn.dataset.m; btn.textContent = "Calcolo…"; retry(loadIndex); });
 }
 
+const NEWF = {vrp: "premio volatilità", baa: "spread del credito", ma10: "media a 10 mesi"};
+function selBoxes(s, box) {
+  if (!s) return "";
+  const w = s.with.holdout, wo = s.without.holdout;
+  return box("Fattori nuovi tenuti", s.added.length ? s.added.length + " su " + s.tried.length : "nessuno", s.added.length ? s.added.map(k => NEWF[k] || k).join(", ") : "nessuno ha aiutato fino al 2023") +
+    box("Verifica 2024–oggi", pc(w.accuracy, 0), `senza i nuovi: ${pc(wo.accuracy, 0)} · ${w.months} mesi`);
+}
+function selText(s) {
+  if (!s) return "";
+  const w = s.with.holdout, wo = s.without.holdout;
+  return `<p class="mut" style="margin:10px 0 0">Abbiamo provato ${s.tried.map(k => NEWF[k] || k).join(", ")}. Un fattore resta solo se migliora le previsioni sugli anni fino al 2023; il 2024–oggi serve solo a verificare. Brier di verifica: ${num(w.brier, 3)} con, ${num(wo.brier, 3)} senza (più basso è meglio). ${w.months} mesi sono pochi: differenze piccole possono essere caso.</p>`;
+}
 function renderAcc(sig, st) {
   const r = sig.reports[M], box = (k, v, sub, cls = "") => `<div class="stat"><div class="k">${k}</div><div class="v ${cls}">${v}</div><div class="s">${sub}</div></div>`;
   const ev = st && st.evaluation, h = ev && ev.holdout, y = ev && ev.holdout_yours, before = st && st.before;
@@ -82,7 +94,8 @@ function renderAcc(sig, st) {
   $("acc").innerHTML = `<div class="eyebrow">S&amp;P 500</div><div class="stats">
       ${box("Indice · accuratezza", pc(r.accuracy, 0), `se dicesse sempre SU: ${pc(r.baseline_always_up, 0)}`)}
       ${box("Indice · Brier", String(r.brier).replace(".", ","), "0,25 = tirare una moneta")}
-    </div>
+      ${selBoxes(sig.selection, box)}
+    </div>${selText(sig.selection)}
     <div class="eyebrow" style="margin-top:18px">Azioni · verificato su ${ev && ev.holdout_years ? ev.holdout_years : "…"}, anni mai usati per costruire il modello</div>
     <div class="stats">${stockBoxes}</div>
     <p class="mut" style="margin:12px 0 0">Bilanciata: 50% = a caso. "SU meno GIÙ" è quanto in media le azioni date SU hanno fatto meglio di quelle date GIÙ nel mese dopo: è il numero che conta per guadagnare. ${ev ? `Modello scelto: ${esc(ev.chosen_label)} (scelto solo sugli anni 2016–2023).` : ""}</p>`;

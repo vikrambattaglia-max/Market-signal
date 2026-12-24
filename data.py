@@ -10,6 +10,7 @@ import os
 import time
 from concurrent.futures import ThreadPoolExecutor
 
+import numpy as np
 import pandas as pd
 import requests
 import yfinance as yf
@@ -23,6 +24,7 @@ FRED_SERIES = {
     "unrate": "UNRATE",       # unemployment
     "curve": "T10Y2Y",        # yield curve (10y minus 2y)
     "vix": "VIXCLS",          # fear / sentiment
+    "baa": "BAA10Y",          # corporate credit spread: Moody's Baa minus 10y Treasury
 }
 
 _cache: dict = {}
@@ -101,7 +103,8 @@ def fetch_prices(tickers, start: str = START, period: str | None = None) -> pd.D
 def monthly_dataset(ttl: int = 3600) -> pd.DataFrame:
     """Monthly table: SPY close and volume + the macro series.
 
-    Columns: close, volume, fedfunds, cpi, unrate, curve, vix.
+    Columns: close, volume, rv, fedfunds, cpi, unrate, curve, vix, baa.
+    rv = realised variance of SPY in the month (sum of squared daily % returns).
     Index: month-end dates. Cached for `ttl` seconds.
     """
 
@@ -117,6 +120,7 @@ def monthly_dataset(ttl: int = 3600) -> pd.DataFrame:
         cols = {
             "close": close.resample("ME").last(),
             "volume": volume.resample("ME").sum(),
+            "rv": ((np.log(close).diff() * 100) ** 2).resample("ME").sum(min_count=10),
         }
         for name, s in macro.items():
             cols[name] = s.ffill().resample("ME").last()

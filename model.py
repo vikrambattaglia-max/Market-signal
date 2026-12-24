@@ -63,6 +63,40 @@ def accuracy_report(y: pd.Series, probs: pd.Series) -> dict:
     }
 
 
+SELECT_END = "2023-12-31"     # factor choice uses only months up to here
+HOLDOUT_FROM = "2024-01-01"   # never used for any choice
+
+
+def select_features(df, base, candidates, build):
+    """Greedy forward selection on the logistic model, judged ONLY on 2013-2023
+    out-of-sample months (Brier score, lower = better). Returns (chosen, log)."""
+    def brier(cols):
+        X, y, _, _ = build(df, cols)
+        p = walk_forward(X, y, make_logit).loc[:SELECT_END].dropna()
+        return float(((p - y.loc[p.index]) ** 2).mean()), len(p)
+
+    chosen, (best, n) = list(base), brier(base)
+    steps = [{"set": "base", "brier": round(best, 4), "months": n}]
+    left = list(candidates)
+    while left:
+        scores = {c: brier(chosen + [c]) for c in left}
+        for c, (b, m) in scores.items():
+            steps.append({"try": c, "with": list(chosen[len(base):]), "brier": round(b, 4), "months": m})
+        c = min(scores, key=lambda k: scores[k][0])
+        if scores[c][0] >= best:
+            break
+        best = scores[c][0]
+        chosen.append(c)
+        left.remove(c)
+    return chosen, steps
+
+
+def split_report(y, probs) -> dict:
+    """Metrics on the selection years and on the hold-out separately."""
+    return {"selection": accuracy_report(y, probs.loc[:SELECT_END]),
+            "holdout": accuracy_report(y, probs.loc[HOLDOUT_FROM:])}
+
+
 def predict_latest(X, y, latest, name: str = "logistic") -> float:
     """Train on all history and score the most recent month."""
     model = MODELS[name]().fit(X, y)
