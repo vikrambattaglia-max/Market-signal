@@ -3,15 +3,31 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const pc = (v, d = 1) => (v * 100).toFixed(d).replace(".", ",") + "%";
 const sgn = (v, d = 1) => (v >= 0 ? "+" : "−") + Math.abs(v * 100).toFixed(d).replace(".", ",");
 const LBL = {UP: "SU", DOWN: "GIÙ"}, ARW = {UP: "↑", DOWN: "↓"};
-const FACT = {mom6: "Momentum 6m", vol_trend: "Volumi", vix: "VIX", curve: "Curva 10a−2a", d_ff: "Δ tassi Fed 6m", infl: "Inflazione", d_unr: "Δ disoccupazione 6m"};
+const FACT = {mom6: "Momentum 6m", vol_trend: "Volumi", vix: "VIX", curve: "Curva 10a−2a", d_ff: "Δ tassi Fed 6m", infl: "Inflazione", d_unr: "Δ disoccupazione 6m", oppen: "Ciclo Oppenheimer"};
 const num = (v, d) => v.toFixed(d).replace(".", ",");
-const FFMT = {mom6: v => sgn(v) + "%", vol_trend: v => sgn(v, 0) + "%", vix: v => num(v, 1), curve: v => num(v, 2), d_ff: v => (v >= 0 ? "+" : "") + num(v, 2), infl: v => pc(v), d_unr: v => (v >= 0 ? "+" : "") + num(v, 1)};
+const FFMT = {mom6: v => sgn(v) + "%", vol_trend: v => sgn(v, 0) + "%", vix: v => num(v, 1), curve: v => num(v, 2), d_ff: v => (v >= 0 ? "+" : "") + num(v, 2), infl: v => pc(v), d_unr: v => (v >= 0 ? "+" : "") + num(v, 1), oppen: v => Math.round(v * 6) + "/6"};
 let M = "logistic";
 
 async function api(u) {
   const r = await fetch(u), j = await r.json().catch(() => ({}));
   if (!r.ok) { const e = new Error(j.detail?.error || r.status); e.status = r.status; e.loading = j.detail?.status === "loading" || r.status === 503 && !j.detail?.error; throw e; }
+  if (KEEP.test(u)) try { localStorage.setItem("ms:" + u, JSON.stringify({t: Date.now(), j})); } catch {}
   return j;
+}
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+
+/* Last results seen, shown at once while the server wakes up */
+const KEEP = /^\/api\/(signal\?model=logistic|chart|backtest\?model=logistic|stocks)$/;
+function saved(u) {
+  try { const x = JSON.parse(localStorage.getItem("ms:" + u)); return x && Date.now() - x.t < 7 * 864e5 ? x : null; } catch { return null; }
+}
+const waiting = new Map();
+function stale(key, t) {
+  t ? waiting.set(key, t) : waiting.delete(key);
+  let el = $("stale");
+  if (!waiting.size) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement("p"); el.id = "stale"; el.className = "mut"; document.querySelector("main").prepend(el); }
+  el.innerHTML = `<span class="spin"></span> Dati salvati il ${new Date(Math.min(...waiting.values())).toLocaleString("it-IT", {day: "numeric", month: "long", hour: "2-digit", minute: "2-digit"})}: sto aggiornando…`;
 }
 
 /* ---------- charts ---------- */
@@ -38,6 +54,11 @@ function spark(v, cls) {
 }
 
 /* ---------- index ---------- */
+function cycleText(sig) {
+  const c = sig.cycle; if (!c) return "";
+  const q = c.parts, w = c.prob_without[M];   // the comparison exists only for the logistic model
+  return `<p class="mut" style="margin:10px 0 0"><b>Ciclo Oppenheimer: ${c.points} su ${c.max}</b> (più è alto, più il ciclo è fragile). Curva ${num(q.curve.value, 2)}: ${q.curve.points} · disoccupazione ${num(q.unrate.value, 1)}%: ${q.unrate.points} · core PCE ${num(q.core_pce.value, 1)}%: ${q.core_pce.points}. ${w != null ? `Senza questo fattore la probabilità sarebbe ${pc(w)}.` : ""}</p>`;
+}
 function renderIndex(sig) {
   const k = sig.signal, p = sig.prob_up, b = sig.base_rate;
   const pos = Math.max(2, Math.min(98, 50 + (p - b) * 250)); // centred on the base rate, ±20 points fill the bar
@@ -50,8 +71,8 @@ function renderIndex(sig) {
     </div><div>
     <div class="factors">${Object.entries(sig.factors).map(([a, v]) => `<span class="chip">${esc(FACT[a] || a)} <b>${FFMT[a] ? FFMT[a](v) : v}</b></span>`).join("")}</div>
     <div class="tabs">${["logistic", "forest"].map(m => `<button data-m="${m}" class="${m === M ? "on" : ""}">${m === "logistic" ? "Logistica" : "Random forest"}</button>`).join("")}</div>
-    <p class="mut" style="margin:10px 0 0">Fattori che il modello sta guardando. Dati aggiornati a ${esc(sig.as_of)}.</p></div></div>`;
-  document.querySelectorAll("[data-m]").forEach(btn => btn.onclick = () => { M = btn.dataset.m; loadIndex(); });
+    <p class="mut" style="margin:10px 0 0">Fattori che il modello sta guardando. Dati aggiornati a ${esc(sig.as_of)}.</p>${cycleText(sig)}</div></div>`;
+  document.querySelectorAll("[data-m]").forEach(btn => btn.onclick = () => { M = btn.dataset.m; btn.textContent = "Calcolo…"; retry(loadIndex); });
 }
 
 function renderAcc(sig, st) {
@@ -66,6 +87,7 @@ function renderAcc(sig, st) {
   $("acc").innerHTML = `<div class="eyebrow">S&amp;P 500</div><div class="stats">
       ${box("Indice · accuratezza", pc(r.accuracy, 0), `se dicesse sempre SU: ${pc(r.baseline_always_up, 0)}`)}
       ${box("Indice · Brier", String(r.brier).replace(".", ","), "0,25 = tirare una moneta")}
+      ${sig.cycle && sig.cycle.reports_without[M] ? box("Senza Oppenheimer", pc(sig.cycle.reports_without[M].accuracy, 1), `con: ${pc(r.accuracy, 1)} · Brier senza: ${String(sig.cycle.reports_without[M].brier).replace(".", ",")}`) : ""}
     </div>
     <div class="eyebrow" style="margin-top:18px">Azioni · verificato su ${ev && ev.holdout_years ? ev.holdout_years : "…"}, anni mai usati per costruire il modello</div>
     <div class="stats">${stockBoxes}</div>
@@ -74,7 +96,7 @@ function renderAcc(sig, st) {
 
 function renderCharts(ch, bt, sig) {
   line($("ch1"), ch.dates, [{v: ch.close, c: "var(--acc)", n: "SPY"}], v => "$" + v.toFixed(0), {area: true});
-  line($("ch2"), ch.dates, [{v: ch.prob.logistic, c: "var(--up)", n: "Logistica"}, {v: ch.prob.forest, c: "var(--gold)", n: "Random forest", w: 1.5}], v => pc(v, 0), {hline: sig.base_rate, hlabel: "Base"});
+  line($("ch2"), ch.dates, [{v: ch.prob.logistic, c: "var(--up)", n: "Logistica"}, ...(ch.prob.forest ? [{v: ch.prob.forest, c: "var(--gold)", n: "Random forest", w: 1.5}] : [])], v => pc(v, 0), {hline: sig.base_rate, hlabel: "Base"});
   line($("bt"), bt.series.dates, [{v: bt.series.strategy, c: "var(--acc)", n: "Segnale SU/GIÙ"}, {v: bt.series.buy_hold, c: "var(--mut)", n: "Buy and hold", w: 1.5}], v => v.toFixed(1) + "×", {W: 1000});
   const s = bt.strategy, b = bt.buy_hold, row = (t, f) => `<tr><td>${t}</td><td>${f(s)}</td><td>${f(b)}</td></tr>`;
   $("btt").innerHTML = `<div class="scroll" style="margin-top:12px"><table><tr><th></th><th>Segnale</th><th>Buy and hold</th></tr>
@@ -113,22 +135,30 @@ function renderMovers(mv) {
 let STOCKS = null, SIG = null;
 async function loadIndex() {
   const [sig, ch, bt] = await Promise.all([api("/api/signal?model=" + M), api("/api/chart"), api("/api/backtest?model=" + M)]);
-  SIG = sig; renderIndex(sig); renderAcc(sig, STOCKS); renderCharts(ch, bt, sig);
+  if (sig.model !== M) return;
+  SIG = sig; stale("index"); renderIndex(sig); renderAcc(sig, STOCKS); renderCharts(ch, bt, sig);
 }
-async function retry(fn, el, msg) {
+async function retry(fn, el, msg, key) {
   try { await fn(); }
   catch (e) {
-    if (el) el.innerHTML = e.loading ? `<div class="loading"><span class="spin"></span>${msg}</div>` : `<div class="loading">Errore: ${esc(e.message)} · riprovo…</div>`;
-    setTimeout(() => retry(fn, el, msg), 6000);
+    if (el && !waiting.has(key)) el.innerHTML = e.loading ? `<div class="loading"><span class="spin"></span>${msg}</div>` : `<div class="loading">Errore: ${esc(e.message)} · riprovo…</div>`;
+    setTimeout(() => retry(fn, el, msg, key), 6000);
   }
 }
 async function loadStocks() {
-  STOCKS = await api("/api/stocks"); renderStocks(STOCKS); if (SIG) renderAcc(SIG, STOCKS);
+  STOCKS = await api("/api/stocks"); stale("stocks"); renderStocks(STOCKS); if (SIG) renderAcc(SIG, STOCKS);
+}
+
+function showSaved() {
+  const [s, c, b, k] = ["/api/signal?model=logistic", "/api/chart", "/api/backtest?model=logistic", "/api/stocks"].map(saved);
+  try { if (k) { renderStocks(k.j); STOCKS = k.j; stale("stocks", k.t); } } catch { STOCKS = null; }
+  try { if (s && c && b) { renderIndex(s.j); renderAcc(s.j, STOCKS); renderCharts(c.j, b.j, s.j); SIG = s.j; stale("index", s.t); } } catch { SIG = null; }
 }
 
 if ($("idx")) {
-  retry(loadIndex, $("idx"), "Sto costruendo il modello dell'indice (30–60 secondi la prima volta)…");
-  retry(loadStocks, $("stk-note"), "Scarico i prezzi e alleno il modello delle azioni (circa un minuto)…");
+  showSaved();
+  retry(loadIndex, $("idx"), "Sto costruendo il modello dell'indice (può volerci un minuto)…", "index");
+  retry(loadStocks, $("stk-note"), "Scarico i prezzi e alleno il modello delle azioni (può volerci un minuto o due)…", "stocks");
   api("/api/news").then(renderNews).catch(() => $("news").innerHTML = '<span class="mut">Feed non disponibile.</span>');
   api("/api/movers").then(renderMovers).catch(() => $("mov").innerHTML = '<span class="mut">Dati non disponibili.</span>');
   setInterval(() => { loadIndex().catch(() => {}); loadStocks().catch(() => {}); }, 300000);

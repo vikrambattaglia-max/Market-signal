@@ -1,21 +1,27 @@
 """FastAPI app: ties the modules together and serves the site (educational only)."""
+import importlib
 import logging
 import threading
 import time
 from pathlib import Path
 
-import numpy as np
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
 
-import backtest
-import data
-import features
-import model
-import movers
-import news
-import quote
-import stocks
+
+class Lazy:
+    """Imports a module at first use. pandas, scikit-learn and yfinance take many seconds
+    to load on the free server: this way the pages are served before they are ready."""
+
+    def __init__(self, name):
+        self._name = name
+
+    def __getattr__(self, attr):
+        return getattr(importlib.import_module(self._name), attr)
+
+
+backtest, data, features, model, movers, news, oppenheimer, quote, stocks = map(
+    Lazy, ["backtest", "data", "features", "model", "movers", "news", "oppenheimer", "quote", "stocks"])
 
 log = logging.getLogger("market-signal")
 DISCLAIMER = ("Educational tool, not financial advice. No guarantee of results. "
@@ -23,26 +29,42 @@ DISCLAIMER = ("Educational tool, not financial advice. No guarantee of results. 
 app = FastAPI(title="Market Signal")
 _S = {"data": None, "error": None, "t": 0.0, "building": False}
 _lock = threading.Lock()
+_cpu = threading.Lock()   # one heavy build at a time: the index first, then the stocks
+_stocks_ready = threading.Event()
 
 
-def build_state() -> dict:
+def build_state():
+    """Yields the state twice: first with the fast logistic model, so the page can show
+    something, then complete with the random forest."""
     df = data.monthly_dataset()
     X, y, nr, latest = features.build_features(df)
-    probs = model.compare_models(X, y)
     base_wf = y.expanding().mean().shift(1)   # share of up months known at each date
+    probs = {"logistic": model.walk(X, y, "logistic")}
     idx = probs["logistic"].dropna().index
-    clean = lambda s: [None if np.isnan(v) else round(float(v), 3) for v in s.loc[idx]]
-    return {
-        "as_of": df.index[-1].strftime("%Y-%m-%d"),
-        "base_rate": float(y.mean()),
-        "now": {n: model.predict_latest(X, y, latest, n) for n in model.MODELS},
-        "factors": {k: round(float(v), 4) for k, v in latest.iloc[0].items()},
-        "reports": {n: model.accuracy_report(y, probs[n]) for n in probs},
-        "backtests": {n: backtest.run_backtest(probs[n], nr, base_wf) for n in probs},
-        "chart": {"dates": [d.strftime("%Y-%m") for d in idx],
-                  "close": [round(float(v), 2) for v in df["close"].reindex(idx)],
-                  "prob": {n: clean(probs[n]) for n in probs}},
-    }
+    clean = lambda s: [None if v != v else round(float(v), 3) for v in s.loc[idx]]
+    # same months, same model, without the Oppenheimer factor: shows if it really helps
+    X0, latest0 = X.drop(columns="oppen"), latest.drop(columns="oppen")
+    cycle = {**oppenheimer.snapshot(df),
+             "prob_without": {"logistic": round(model.predict_latest(X0, y, latest0), 3)},
+             "reports_without": {"logistic": model.accuracy_report(y, model.walk(X0, y, "logistic"))}}
+
+    def state():
+        return {
+            "as_of": df.index[-1].strftime("%Y-%m-%d"),
+            "base_rate": float(y.mean()),
+            "now": {n: model.predict_latest(X, y, latest, n) for n in probs},
+            "factors": {k: round(float(v), 4) for k, v in latest.iloc[0].items()},
+            "reports": {n: model.accuracy_report(y, probs[n]) for n in probs},
+            "cycle": cycle,
+            "backtests": {n: backtest.run_backtest(probs[n], nr, base_wf) for n in probs},
+            "chart": {"dates": [d.strftime("%Y-%m") for d in idx],
+                      "close": [round(float(v), 2) for v in df["close"].reindex(idx)],
+                      "prob": {n: clean(probs[n]) for n in probs}},
+        }
+
+    yield state()
+    probs["forest"] = model.walk(X, y, "forest")
+    yield state()
 
 
 def refresh(force: bool = False):
@@ -55,7 +77,14 @@ def refresh(force: bool = False):
 
     def work():
         try:
-            _S.update(data=build_state(), error=None, t=time.time())
+            stages = build_state()
+            with _cpu:
+                first = next(stages)
+            if _S["data"] is None:              # never replace a full state with a partial one
+                _S.update(data=first, error=None)
+            _stocks_ready.wait(300)             # the slow forest goes last, after the stocks
+            with _cpu:
+                _S.update(data=next(stages), error=None, t=time.time())
         except Exception as exc:  # noqa: BLE001
             log.exception("model build failed")
             _S["error"] = str(exc)
@@ -74,8 +103,10 @@ def need() -> dict:
 
 
 def pick(name: str) -> str:
-    if name not in model.MODELS:
+    if name not in ("logistic", "forest"):
         raise HTTPException(400, "model must be 'logistic' or 'forest'")
+    if name not in need()["now"]:
+        raise HTTPException(503, detail={"status": "loading", "error": None})
     return name
 
 
@@ -96,7 +127,7 @@ def signal(model_name: str = Query("logistic", alias="model")):
     p, base = s["now"][name], s["base_rate"]
     return {"model": name, "prob_up": round(p, 3), "signal": model.to_signal(p, base),
             "base_rate": round(base, 3), "edge": round(p - base, 3), "factors": s["factors"],
-            "as_of": s["as_of"], "reports": s["reports"], "disclaimer": DISCLAIMER}
+            "as_of": s["as_of"], "reports": s["reports"], "cycle": s["cycle"], "disclaimer": DISCLAIMER}
 
 
 @app.get("/api/chart")
@@ -132,12 +163,14 @@ def refresh_stocks(force: bool = False):
 
     def work():
         try:
-            _ST.update(data=stocks.get_stocks(), error=None, t=time.time())
+            with _cpu:
+                _ST.update(data=stocks.get_stocks(), error=None, t=time.time())
         except Exception as exc:  # noqa: BLE001
             log.exception("stock build failed")
             _ST["error"] = str(exc)
         finally:
             _ST["building"] = False
+            _stocks_ready.set()
 
     threading.Thread(target=work, daemon=True).start()
 
@@ -208,7 +241,14 @@ HERE = Path(__file__).parent
 
 
 def page(name: str, kind: str):
-    return FileResponse(HERE / name, media_type=kind)
+    # the header tells sw.js that this is really our file and not Render's waiting page
+    return FileResponse(HERE / name, media_type=kind,
+                        headers={"X-Market-Signal": "1", "Cache-Control": "no-cache"})
+
+
+@app.get("/sw.js")
+def service_worker():
+    return page("sw.js", "text/javascript")
 
 
 @app.get("/")

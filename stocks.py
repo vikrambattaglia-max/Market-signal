@@ -32,6 +32,7 @@ No look-ahead: every test year is predicted by a model trained on data that ende
 at least 25 trading days before the year started.
 """
 import logging
+import os
 
 import numpy as np
 import pandas as pd
@@ -73,6 +74,10 @@ START = "2010-01-01"
 STEP = 5                 # training rows: one every 5 trading days (less overlap, faster)
 SELECT_YEARS = range(2016, 2024)   # model choice happens here
 HOLDOUT_FROM = 2024                # never used for any choice
+# Result of the model choice on SELECT_YEARS, measured by the live site on 2026-12-24.
+# Those years are over, so it is not recomputed at every start (it took minutes on the
+# free server). Set RESELECT=1 to measure it again, e.g. after changing the features.
+SELECTION = {"logistic": 0.498, "boosting": 0.489}
 FEW_DAYS = 120
 SPARK = 90
 
@@ -184,9 +189,11 @@ def walk_forward(panel, factory, years):
 def evaluate(panel) -> dict:
     """Pick the model on 2016-2023, then measure the winner on the untouched hold-out."""
     last = int(panel.loc[panel["beat"].notna(), "date"].dt.year.max())
-    sel = {n: walk_forward(panel, f, SELECT_YEARS) for n, f in MODELS.items()}
-    score = {n: _metrics(d["p"], d["base"], d["y"], d["excess"])["balanced_accuracy"]
-             for n, d in sel.items() if not d.empty}
+    score = dict(SELECTION)
+    if os.environ.get("RESELECT"):
+        sel = {n: walk_forward(panel, f, SELECT_YEARS) for n, f in MODELS.items()}
+        score = {n: _metrics(d["p"], d["base"], d["y"], d["excess"])["balanced_accuracy"]
+                 for n, d in sel.items() if not d.empty}
     best = max(score, key=score.get) if score else "logistic"
     hold = walk_forward(panel, MODELS[best], range(HOLDOUT_FROM, last + 1))
     out = {"chosen": best, "chosen_label": LABELS[best], "selection": score}

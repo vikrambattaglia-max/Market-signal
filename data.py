@@ -8,6 +8,7 @@ import io
 import logging
 import os
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import pandas as pd
 import requests
@@ -22,6 +23,7 @@ FRED_SERIES = {
     "unrate": "UNRATE",       # unemployment
     "curve": "T10Y2Y",        # yield curve (10y minus 2y)
     "vix": "VIXCLS",          # fear / sentiment
+    "pce_core": "PCEPILFE",   # core PCE price index (Oppenheimer cycle factor)
 }
 
 _cache: dict = {}
@@ -98,14 +100,18 @@ def fetch_prices(tickers, start: str = START, period: str | None = None) -> pd.D
 
 
 def monthly_dataset(ttl: int = 3600) -> pd.DataFrame:
-    """Monthly table: SPY close and volume + the five macro series.
+    """Monthly table: SPY close and volume + the macro series.
 
-    Columns: close, volume, fedfunds, cpi, unrate, curve, vix.
+    Columns: close, volume, fedfunds, cpi, unrate, curve, vix, pce_core.
     Index: month-end dates. Cached for `ttl` seconds.
     """
 
     def build():
-        spy = fetch_prices("SPY")
+        # all downloads at the same time: they are mostly waiting for the network
+        with ThreadPoolExecutor(len(FRED_SERIES)) as pool:
+            macro = {n: pool.submit(fetch_fred, sid) for n, sid in FRED_SERIES.items()}
+            spy = fetch_prices("SPY")
+            macro = {n: f.result() for n, f in macro.items()}
         close = spy["Close"].squeeze()
         volume = spy["Volume"].squeeze()
 
@@ -113,9 +119,8 @@ def monthly_dataset(ttl: int = 3600) -> pd.DataFrame:
             "close": close.resample("ME").last(),
             "volume": volume.resample("ME").sum(),
         }
-        for name, series_id in FRED_SERIES.items():
-            s = fetch_fred(series_id).ffill()
-            cols[name] = s.resample("ME").last()
+        for name, s in macro.items():
+            cols[name] = s.ffill().resample("ME").last()
 
         df = pd.DataFrame(cols)
         df = df.dropna(subset=["close"])        # keep months that have a price

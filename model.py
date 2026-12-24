@@ -24,7 +24,7 @@ def make_forest():
     # shallow trees + big leaves = deliberate brake against overfitting
     return RandomForestClassifier(
         n_estimators=300, max_depth=4, min_samples_leaf=10,
-        random_state=42, n_jobs=-1,
+        random_state=42, n_jobs=1,   # the server has a fraction of one CPU
     )
 
 
@@ -35,20 +35,19 @@ def walk_forward(X: pd.DataFrame, y: pd.Series, factory, retrain_every: int = 1,
                  min_train: int = MIN_TRAIN) -> pd.Series:
     """Out-of-sample P(up next month) for every month after the warm-up window."""
     probs = pd.Series(np.nan, index=X.index, name="prob")
-    model = None
-    for k, i in enumerate(range(min_train, len(X))):
-        if model is None or k % retrain_every == 0:
-            model = factory().fit(X.iloc[:i], y.iloc[:i])
-        probs.iloc[i] = model.predict_proba(X.iloc[[i]])[0, 1]
+    for i in range(min_train, len(X), retrain_every):
+        model = factory().fit(X.iloc[:i], y.iloc[:i])
+        block = slice(i, i + retrain_every)     # one call per block: same numbers, much faster
+        probs.iloc[block] = model.predict_proba(X.iloc[block])[:, 1]
     return probs
 
 
-def compare_models(X, y, forest_retrain_every: int = 6) -> dict:
-    """Walk-forward probabilities for both models (forest retrains less often: speed)."""
-    return {
-        "logistic": walk_forward(X, y, make_logit, retrain_every=1),
-        "forest": walk_forward(X, y, make_forest, retrain_every=forest_retrain_every),
-    }
+RETRAIN_EVERY = {"logistic": 1, "forest": 6}   # the forest retrains less often: speed
+
+
+def walk(X, y, name: str) -> pd.Series:
+    """Walk-forward probabilities for one model."""
+    return walk_forward(X, y, MODELS[name], retrain_every=RETRAIN_EVERY[name])
 
 
 def accuracy_report(y: pd.Series, probs: pd.Series) -> dict:
