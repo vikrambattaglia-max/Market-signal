@@ -121,13 +121,13 @@ def wide_features(close: pd.DataFrame, volume: pd.DataFrame) -> dict:
     return {k: v.drop(columns=["SPY"], errors="ignore").rank(axis=1, pct=True) for k, v in f.items()}
 
 
-def build_panel(close: pd.DataFrame, volume: pd.DataFrame) -> pd.DataFrame:
+def build_panel(close: pd.DataFrame, volume: pd.DataFrame, horizon: int = HORIZON) -> pd.DataFrame:
     """Long table: date, ticker, features, close, excess (vs SPY), beat."""
     cal = close["SPY"].dropna().index
     close = close.reindex(cal).ffill(limit=3)
     volume = volume.reindex(cal).ffill(limit=3)
     feats = wide_features(close, volume)
-    fwd = close.shift(-HORIZON) / close - 1
+    fwd = close.shift(-horizon) / close - 1
     excess = fwd.sub(fwd["SPY"], axis=0).drop(columns="SPY")
     parts = {k: v.stack(future_stack=True) for k, v in feats.items()}
     parts["close"] = close.drop(columns="SPY").stack(future_stack=True)

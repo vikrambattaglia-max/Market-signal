@@ -17,8 +17,9 @@ These three are market prices known at month end, so they are not lagged.
 News shocks (war, pandemic) have no clean monthly history, so they are NOT model
 features: they drive the live alerts in news.py instead.
 
-Look-ahead rule: macro series are published with a delay, so every macro feature
-is shifted by 1 month. Price features are known at month end and are not shifted.
+Look-ahead rule: Fed funds, CPI and unemployment are published with a delay, so they
+are shifted by 1 month. Prices, VIX and yields are known the same day and are not.
+The running month is used only to score today, never as a training outcome.
 """
 import pandas as pd
 
@@ -55,12 +56,12 @@ def build_features(df: pd.DataFrame, cols=None):
     feat["vol_trend"] = df["volume"] / df["volume"].rolling(12).mean() - 1
     feat["vrp"] = df["vix"] ** 2 / 12 - df["rv"]
     feat["baa"] = df["baa"]
+    feat["vix"] = df["vix"]          # market prices, known the same day: no lag
+    feat["curve"] = df["curve"]
     feat["ma10"] = df["close"] / df["close"].rolling(10).mean() - 1
 
     # macro features (1-month publication lag)
     macro = pd.DataFrame(index=df.index)
-    macro["vix"] = df["vix"]
-    macro["curve"] = df["curve"]
     macro["d_ff"] = df["fedfunds"] - df["fedfunds"].shift(6)
     macro["infl"] = df["cpi"].pct_change(12)
     macro["d_unr"] = df["unrate"] - df["unrate"].shift(6)
@@ -71,6 +72,8 @@ def build_features(df: pd.DataFrame, cols=None):
     latest = feat.dropna().iloc[[-1]]
 
     next_ret = df["close"].pct_change().shift(-1).rename("next_ret")
+    if df.attrs.get("partial"):
+        next_ret.iloc[-2] = float("nan")   # the running month has no final result yet
     data = feat.join(next_ret).dropna()
     y = (data["next_ret"] > 0).astype(int).rename("up")
     return data[cols], y, data["next_ret"], latest

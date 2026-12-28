@@ -100,11 +100,18 @@ def fetch_prices(tickers, start: str = START, period: str | None = None) -> pd.D
     return _retry(go)
 
 
+def month_is_open(last_day, today=None) -> bool:
+    """True while the month of the last price is still running (its return is not final)."""
+    today = pd.Timestamp(today or pd.Timestamp.now("UTC").date())
+    return (today.year, today.month) == (last_day.year, last_day.month)
+
+
 def monthly_dataset(ttl: int = 3600) -> pd.DataFrame:
     """Monthly table: SPY close and volume + the macro series.
 
     Columns: close, volume, rv, fedfunds, cpi, unrate, curve, vix, baa.
-    rv = realised variance of SPY in the month (sum of squared daily % returns).
+    volume = average per day. rv = realised variance of SPY (mean squared daily % return x 21).
+    df.attrs["partial"] tells whether the last row is a month still running.
     Index: month-end dates. Cached for `ttl` seconds.
     """
 
@@ -119,8 +126,9 @@ def monthly_dataset(ttl: int = 3600) -> pd.DataFrame:
 
         cols = {
             "close": close.resample("ME").last(),
-            "volume": volume.resample("ME").sum(),
-            "rv": ((np.log(close).diff() * 100) ** 2).resample("ME").sum(min_count=10),
+            # averages per day, so an unfinished month is comparable with the full ones
+            "volume": volume.resample("ME").mean(),
+            "rv": ((np.log(close).diff() * 100) ** 2).resample("ME").mean() * 21,
         }
         for name, s in macro.items():
             cols[name] = s.ffill().resample("ME").last()
@@ -128,6 +136,8 @@ def monthly_dataset(ttl: int = 3600) -> pd.DataFrame:
         df = pd.DataFrame(cols)
         df = df.dropna(subset=["close"])        # keep months that have a price
         df = df.ffill()                         # macro releases arrive late
+        df.attrs["as_of"] = close.dropna().index[-1].strftime("%Y-%m-%d")
+        df.attrs["partial"] = month_is_open(close.dropna().index[-1])
         log.info("monthly dataset: %d rows, %s to %s", len(df),
                  df.index[0].date(), df.index[-1].date())
         return df

@@ -39,7 +39,7 @@ def build_state():
     something, then complete with the random forest."""
     df = data.monthly_dataset()
     X, y, nr, latest = features.build_features(df)
-    base_wf = y.expanding().mean().shift(1)   # share of up months known at each date
+    base_wf = model.known_base(y)
     probs = {"logistic": model.walk(X, y, "logistic")}
     selection = features.SELECTION_RESULT
     if os.environ.get("RESELECT") == "1":   # slow: re-run the factor test on fresh data
@@ -55,7 +55,7 @@ def build_state():
 
     def state():
         return {
-            "as_of": df.index[-1].strftime("%Y-%m-%d"),
+            "as_of": df.attrs.get("as_of") or df.index[-1].strftime("%Y-%m-%d"),
             "base_rate": float(y.mean()),
             "now": {n: model.predict_latest(X, y, latest, n) for n in probs},
             "factors": {k: round(float(v), 4) for k, v in latest.iloc[0].items()},
@@ -119,6 +119,17 @@ def pick(name: str) -> str:
 def startup():
     refresh(force=True)
     refresh_stocks(force=True)
+    threading.Thread(target=start_lab, daemon=True).start()
+
+
+def start_lab():
+    """Model experiments (see lab.py): only after the site is fully ready, only for a few hours."""
+    lab = Lazy("lab")
+    if not os.environ.get("RENDER") or not lab.active():
+        return
+    while not (_S["t"] and _ST["t"]):
+        time.sleep(10)
+    lab.run(_cpu)
 
 
 @app.get("/api/status")

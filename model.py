@@ -50,16 +50,26 @@ def walk(X, y, name: str) -> pd.Series:
     return walk_forward(X, y, MODELS[name], retrain_every=RETRAIN_EVERY[name])
 
 
+def known_base(y: pd.Series) -> pd.Series:
+    """Share of up months known at each date (past outcomes only)."""
+    return y.expanding().mean().shift(1)
+
+
 def accuracy_report(y: pd.Series, probs: pd.Series) -> dict:
-    """Honest out-of-sample metrics. Compare accuracy with the 'always up' baseline."""
+    """Out-of-sample metrics of the signal the site really shows: UP when the
+    probability is at least the base rate known at that date (see to_signal)."""
     p = probs.dropna()
     actual = y.loc[p.index]
-    pred = (p > 0.5).astype(int)
+    base = known_base(y).loc[p.index]
+    pred = (p >= base).astype(int)
+    rec = [float((pred[actual == k] == k).mean()) for k in (0, 1) if (actual == k).any()]
     return {
         "months": int(len(p)),
         "accuracy": round(float((pred == actual).mean()), 3),
         "baseline_always_up": round(float(actual.mean()), 3),
-        "brier": round(float(((p - actual) ** 2).mean()), 4),  # lower is better; 0.25 = coin flip
+        "balanced_accuracy": round(float(np.mean(rec)), 3),       # 0.5 = chance
+        "brier": round(float(((p - actual) ** 2).mean()), 4),     # lower is better
+        "brier_base": round(float(((base - actual) ** 2).mean()), 4),  # always saying the base rate
     }
 
 
