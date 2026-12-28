@@ -81,20 +81,22 @@ function selBoxes(s, box) {
 function selText(s) {
   if (!s) return "";
   const w = s.with.holdout, wo = s.without.holdout;
-  return `<p class="mut" style="margin:10px 0 0">Abbiamo provato ${s.tried.map(k => NEWF[k] || k).join(", ")}. Sugli anni fino al 2023 ha aiutato solo lo spread del credito, ma sul 2024–oggi ha peggiorato le previsioni (Brier ${num(w.brier, 3)} contro ${num(wo.brier, 3)}; accuratezza uguale, ${pc(w.accuracy, 1)}). Per questo il modello usa i sette fattori di prima. ${w.months} mesi di verifica sono pochi, ma un fattore che non regge la verifica non va tenuto.</p>`;
+  return `<p class="mut" style="margin:10px 0 0">Abbiamo provato ${s.tried.map(k => NEWF[k] || k).join(", ")}. Sugli anni fino al 2023 ha aiutato solo lo spread del credito, ma sul 2024–oggi ha peggiorato le previsioni (Brier ${num(w.brier, 3)} contro ${num(wo.brier, 3)}). Per questo il modello usa i sette fattori di prima. ${w.months} mesi di verifica sono pochi, ma un fattore che non regge la verifica non va tenuto.</p>`;
 }
 function renderAcc(sig, st) {
   const r = sig.reports[M], box = (k, v, sub, cls = "") => `<div class="stat"><div class="k">${k}</div><div class="v ${cls}">${v}</div><div class="s">${sub}</div></div>`;
   const ev = st && st.evaluation, h = ev && ev.holdout, y = ev && ev.holdout_yours, before = st && st.before;
   const stockBoxes = h ? [
     box("Azioni · prima", before && before.balanced_accuracy ? pc(before.balanced_accuracy, 1) : "n/d", "vecchio modello, bilanciata"),
-    box("Azioni · adesso", pc(h.balanced_accuracy, 1), `bilanciata su ${h.tests.toLocaleString("it-IT")} prove`, h.balanced_accuracy > .5 ? "pos" : ""),
+    box("Azioni · adesso", pc(h.balanced_accuracy, 1), `bilanciata su ${h.tests.toLocaleString("it-IT")} prove`, h.balanced_accuracy > .53 ? "pos" : ""),
     box("SU meno GIÙ", (h.spread_pct >= 0 ? "+" : "") + num(h.spread_pct, 2) + "%", "differenza media al mese", h.spread_pct > 0 ? "pos" : "neg"),
     box("Solo le tue 12", y ? pc(y.balanced_accuracy, 1) : "n/d", y ? `bilanciata su ${y.tests} prove` : "troppe poche prove")
   ].join("") : [1, 2, 3, 4].map(() => box("Azioni", "…", "in calcolo")).join("");
-  $("acc").innerHTML = `<div class="eyebrow">S&amp;P 500</div><div class="stats">
+  const weak = r.accuracy <= r.baseline_always_up || h && h.accuracy <= h.baseline;
+  $("acc").innerHTML = `${weak ? `<p style="margin:0 0 14px"><b>Per ora i modelli non battono una regola semplice.</b> ${r.accuracy <= r.baseline_always_up ? `Dire sempre SU sull'indice avrebbe azzeccato più mesi (${pc(r.baseline_always_up, 0)} contro ${pc(r.accuracy, 0)}). ` : ""}${h && h.accuracy <= h.baseline ? `Sulle azioni il modello azzecca il ${pc(h.accuracy, 1)}, dare a tutte la risposta più frequente il ${pc(h.baseline, 1)}. ` : ""}Usa i segnali per studiare, non per investire.</p>` : ""}<div class="eyebrow">S&amp;P 500</div><div class="stats">
       ${box("Indice · accuratezza", pc(r.accuracy, 0), `se dicesse sempre SU: ${pc(r.baseline_always_up, 0)}`)}
-      ${box("Indice · Brier", String(r.brier).replace(".", ","), "0,25 = tirare una moneta")}
+      ${box("Indice · bilanciata", pc(r.balanced_accuracy, 0), `su ${r.months} mesi; 50% = a caso`)}
+      ${box("Indice · Brier", num(r.brier, 3), `dicendo sempre la media: ${num(r.brier_base, 3)} (più basso è meglio)`)}
       ${selBoxes(sig.selection, box)}
     </div>${selText(sig.selection)}
     <div class="eyebrow" style="margin-top:18px">Azioni · verificato su ${ev && ev.holdout_years ? ev.holdout_years : "…"}, anni mai usati per costruire il modello</div>
@@ -128,7 +130,7 @@ function renderStocks(st) {
       ${x.few_data ? `<span class="tag">Nuova · ${x.days_of_data} gg di dati</span>` : ""}
     </div></a>`).join("");
   $("stk-sub").textContent = `SU = farà meglio dell'S&P 500 nei prossimi ${st.horizon_days} giorni di borsa (circa un mese), GIÙ = farà peggio. Dalla più ottimista alla più pessimista. Il modello ha imparato da ${st.universe_size} azioni.`;
-  $("stk-note").innerHTML = (st.missing.length ? `Nessun dato per: ${st.missing.map(esc).join(", ")}. ` : "") + "Rheinmetall è in euro (Borsa di Francoforte), le altre in dollari. Il numero +/− è di quanti punti la probabilità supera o manca la media: più è vicino a zero, più la previsione è incerta. Un'azione GIÙ può anche salire, ma meno dell'indice.";
+  $("stk-note").innerHTML = (st.missing.length ? `Nessun dato per: ${st.missing.map(esc).join(", ")}. ` : "") + "Rheinmetall è in euro (Borsa di Francoforte), le altre in dollari. Il numero +/− è di quanti punti la probabilità supera o manca la media: nelle prove, però, i segnali più forti non hanno azzeccato più degli altri. Un'azione GIÙ può anche salire, ma meno dell'indice.";
 }
 
 function renderNews(nw) {

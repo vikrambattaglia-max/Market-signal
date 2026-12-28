@@ -18,7 +18,7 @@
 
 <div class="card"><h2>SU o GIÙ rispetto alla base</h2>
 <p>La borsa sale più spesso di quanto scenda: l'S&amp;P 500 è salito in circa il 60–65% dei mesi. Un modello che dice "SU" ogni volta che la probabilità supera il 50% direbbe quasi sempre SU senza aver capito niente.</p>
-<p>Per questo il segnale confronta la probabilità con la base: <b>SU</b> vuol dire che il modello è più ottimista del solito, <b>GIÙ</b> che è più pessimista. Il numero +/− accanto dice di quanto: vicino a zero significa previsione incerta.</p></div>
+<p>Per questo il segnale confronta la probabilità con la base: <b>SU</b> vuol dire che il modello è più ottimista del solito, <b>GIÙ</b> che è più pessimista. Il numero +/− accanto dice di quanto: vicino a zero vuol dire che il modello è quasi neutrale.</p></div>
 
 <div class="card"><h2>Indice: i sette fattori (mensili)</h2><ul>
 <li><b>Momentum a 6 mesi</b>: se il prezzo sale da mesi, spesso continua, ma non sempre.</li>
@@ -32,7 +32,7 @@
 <ul><li><b>Premio per il rischio di volatilità</b>: VIX al quadrato meno la volatilità che c'è stata davvero nel mese. Quando è alto, in passato i rendimenti successivi sono stati più alti (Bollerslev, Tauchen e Zhou, 2009).</li>
 <li><b>Spread del credito Baa</b>: quanto rendono in più le obbligazioni aziendali rispetto ai titoli di Stato. Se si allarga, il ciclo si fa fragile.</li>
 <li><b>Prezzo contro media a 10 mesi</b>: un segnale di tendenza che aiuta a cogliere i cali vicino ai picchi.</li></ul>
-<p>Risultato (dicembre 2026): premio di volatilità e media a 10 mesi non hanno aiutato. Lo spread del credito ha aiutato sugli anni fino al 2023 ma ha peggiorato la verifica 2024–oggi, quindi nessuno dei tre è usato.</p></div>
+<p>Risultato (28 dicembre 2026): premio di volatilità e media a 10 mesi non hanno aiutato. Lo spread del credito ha aiutato sugli anni fino al 2023 ma ha peggiorato la verifica 2024–oggi, quindi nessuno dei tre è usato.</p></div>
 
 <div class="card"><h2>Azioni: chi farà meglio dell'indice</h2>
 <p>Per le singole azioni il modello non prova a indovinare se saliranno o scenderanno: quello dipende soprattutto dal mercato intero, che è quasi imprevedibile. Prova invece a dire quali faranno <b>meglio dell'S&amp;P 500</b> nel mese dopo (SU) e quali <b>peggio</b> (GIÙ). Un'azione GIÙ può quindi anche salire, ma meno dell'indice.</p>
@@ -47,7 +47,14 @@
 <p>Anthropic e SpaceX hanno pochi mesi di storia: per loro mancano i fattori lunghi e il segnale è meno affidabile.</p></div>
 
 <div class="card"><h2>Come si evita di barare</h2>
-<p>I dati macro sono ritardati di un mese, perché vengono pubblicati in ritardo. L'indice si allena mese per mese solo sul passato; le azioni anno per anno, lasciando più di un mese di distacco tra i dati di allenamento e quelli di prova. Le accuratezze sulla dashboard vengono da queste prove e sono confrontate con "dire sempre SU".</p></div>
+<p>Tassi Fed, inflazione e disoccupazione sono ritardati di un mese, perché vengono pubblicati in ritardo. L'indice si allena mese per mese solo sul passato; le azioni anno per anno, lasciando più di un mese di distacco tra i dati di allenamento e quelli di prova. Le accuratezze sulla dashboard vengono da queste prove e sono confrontate con "dire sempre SU".</p></div>
+
+<div class="card"><h2>Cosa abbiamo provato per migliorare</h2>
+<p>Il 28 dicembre 2026 abbiamo corretto tre errori: l'accuratezza dell'indice era calcolata con una regola diversa da quella del segnale (diceva 65,7% sul 2024–oggi, quella vera è 50%), il mese in corso contava come finito, e VIX e curva dei tassi erano in ritardo di un mese.</p>
+<p>Poi abbiamo provato, su dati veri:</p>
+<ul><li><b>Indice</b>: storia dal 1953 invece che dal 2003, previsione a 3 mesi, cinque gruppi di fattori. Nessuna delle 20 combinazioni ha battuto con costanza il modello attuale.</li>
+<li><b>Azioni</b>: previsione a 3 mesi, sorprese sugli utili e reazione del prezzo ai conti. Sugli anni 2016–2023 nessuna ha superato il 50,2%, cioè il caso.</li></ul>
+<p>Per questo i modelli sono rimasti gli stessi: cambiarli scegliendo il numero più bello sarebbe stato barare. I dati di bilancio (redditività) non sono ancora stati provati.</p></div>
 
 <div class="card"><h2>Notizie e shock</h2>
 <p>Guerre e pandemie non hanno una storia pulita, quindi non sono nei modelli. Un feed di notizie cerca parole chiave e mostra cosa è successo di solito ai mercati. Può sbagliare: è uno spunto, non un segnale.</p></div>

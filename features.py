@@ -26,19 +26,19 @@ import pandas as pd
 
 FEATURES = ["mom6", "vol_trend", "vix", "curve", "d_ff", "infl", "d_unr"]
 CANDIDATES = ["vrp", "baa", "ma10"]
-# Result of select_features measured by the live site on 2026-12-24 (real data).
-# baa was chosen on 2013-2023 but made the 2024-2026 check WORSE (Brier 0.2291 vs
-# 0.2218), so no candidate is used live. Recomputing took ~13 minutes on the free
-# server; set RESELECT=1 to run it again.
+# Result of select_features on real data, 2026-12-28, after the corrections (accuracy of
+# the signal shown, running month left out, VIX and curve without lag). baa helped on
+# 2013-2023 but made the 2024-2026 check WORSE again (Brier 0.2354 vs 0.2264), so no
+# candidate is used live. Set RESELECT=1 to run it again (slow on the free server).
 SELECTION_RESULT = {
     "added": [], "chosen_on_2013_2023": ["baa"], "tried": CANDIDATES,
-    "steps": [{"set": "base", "brier": 0.2285}, {"try": "vrp", "brier": 0.2332},
-              {"try": "baa", "brier": 0.2245}, {"try": "ma10", "brier": 0.2291},
-              {"try": "baa+vrp", "brier": 0.2291}, {"try": "baa+ma10", "brier": 0.2256}],
-    "with": {"selection": {"months": 119, "accuracy": 0.672, "brier": 0.2245},
-             "holdout": {"months": 35, "accuracy": 0.657, "brier": 0.2291}},
-    "without": {"selection": {"months": 119, "accuracy": 0.664, "brier": 0.2285},
-                "holdout": {"months": 35, "accuracy": 0.657, "brier": 0.2218}},
+    "steps": [{"set": "base", "brier": 0.2273}, {"try": "vrp", "brier": 0.2311},
+              {"try": "baa", "brier": 0.2252}, {"try": "ma10", "brier": 0.2282},
+              {"try": "baa+vrp", "brier": 0.2289}, {"try": "baa+ma10", "brier": 0.2263}],
+    "with": {"selection": {"months": 119, "accuracy": 0.63, "balanced_accuracy": 0.539, "brier": 0.2252},
+             "holdout": {"months": 34, "accuracy": 0.588, "balanced_accuracy": 0.568, "brier": 0.2354}},
+    "without": {"selection": {"months": 119, "accuracy": 0.655, "balanced_accuracy": 0.572, "brier": 0.2273},
+                "holdout": {"months": 34, "accuracy": 0.5, "balanced_accuracy": 0.595, "brier": 0.2264}},
     "verdict": "rejected_on_holdout",
 }
 

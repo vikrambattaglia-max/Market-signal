@@ -145,6 +145,8 @@ def stock_lab():
     sets = {"price": price, "price+earn": price + ["sue", "ear"], "price+fund": price + ["roa", "ag"],
             "price+all": price + ["sue", "ear", "roa", "ag"],
             "simple": ["mom12_1", "vol63", "sue", "ear", "roa", "ag"]}
+    if not fund:                       # without data these sets would give meaningless numbers
+        sets = {k: v for k, v in sets.items() if "roa" not in v}
     for h in (21, 63):
         panel = S.build_panel(close, volume, h)
         # keep one day in five for training plus every 21st day for testing: less memory
