@@ -119,17 +119,7 @@ def pick(name: str) -> str:
 def startup():
     refresh(force=True)
     refresh_stocks(force=True)
-    threading.Thread(target=start_lab, daemon=True).start()
 
-
-def start_lab():
-    """Model experiments (see lab.py): only after the site is fully ready, only for a few hours."""
-    lab = Lazy("lab")
-    if not os.environ.get("RENDER") or not lab.active():
-        return
-    while not (_S["data"] and _ST["t"]):
-        time.sleep(10)
-    lab.run(_cpu)
 
 
 @app.get("/api/status")

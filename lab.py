@@ -1,26 +1,15 @@
-"""One-off experiments on real data, run by the server and written to its log.
+"""One-off experiments on real data, run by GitHub Actions (python lab.py), never by the live site.
 
 Choices look ONLY at the selection years (up to 2023). 2024+ is printed as a check.
-Runs only until LAB_UNTIL, so a restart later can never slow the site down.
 """
 import gc
 import json
 import logging
-import os
-import threading
-import time
 
 import numpy as np
 import pandas as pd
 
 log = logging.getLogger("lab")
-LAB_UNTIL = "2026-12-29T01:30:00Z"
-
-
-def active() -> bool:
-    return pd.Timestamp.now("UTC") < pd.Timestamp(LAB_UNTIL)
-
-
 def say(kind, **kw):
     log.warning("LAB %s %s", kind, json.dumps(kw, default=str))
 
@@ -165,8 +154,6 @@ def stock_lab():
         panel[price] = panel[price].astype('float32')
         for name, cs in sets.items():
             for m in S.MODELS:
-                if m == "boosting" and name not in ("price", "price+all"):
-                    continue            # slow on the free server
                 r = stock_wf(panel, cal, S.MODELS[m] if m == "boosting" else lambda: FastLogit(0.5), cs, h)
                 a, z = r[r["year"] < 2024], r[r["year"] >= 2024]
                 say("stock", h=h, set=name, model=m, sel=sm(S, a), hold=sm(S, z),
@@ -201,29 +188,6 @@ def stock_wf(panel, cal, factory, cols, h):
     return pd.concat(rows)
 
 
-# ------------------------------------------------------------------ runner
-def keep_awake(stop):
-    """The free server sleeps after 15 quiet minutes: visit it while the tests run."""
-    import requests
-    url = os.environ.get("RENDER_EXTERNAL_URL")
-    while url and not stop.wait(300):
-        try:
-            requests.get(url + "/api/status", timeout=20)
-        except Exception:  # noqa: BLE001
-            pass
-
-
-def run(cpu_lock):
-    stop = threading.Event()
-    threading.Thread(target=keep_awake, args=(stop,), daemon=True).start()
-    try:
-        for job in (index_lab, stock_lab):
-            t = time.time()
-            with cpu_lock:
-                try:
-                    job()
-                except Exception:  # noqa: BLE001
-                    log.exception("LAB %s failed", job.__name__)
-            say("done", job=job.__name__, seconds=round(time.time() - t))
-    finally:
-        stop.set()
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.WARNING, format="%(message)s")
+    stock_lab()

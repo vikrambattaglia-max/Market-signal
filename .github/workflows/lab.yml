@@ -1,0 +1,17 @@
+name: Prove del modello
+on:
+  workflow_dispatch:
+  push:
+    paths: [lab.py, company.py, .github/workflows/lab.yml]
+permissions:
+  contents: read
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q -r requirements.txt
+      - run: python -W ignore lab.py
