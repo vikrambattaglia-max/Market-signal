@@ -10,6 +10,8 @@ import numpy as np
 import pandas as pd
 
 log = logging.getLogger("lab")
+
+
 def say(kind, **kw):
     log.warning("LAB %s %s", kind, json.dumps(kw, default=str))
 
@@ -188,6 +190,21 @@ def stock_wf(panel, cal, factory, cols, h):
     return pd.concat(rows)
 
 
+def factor_check():
+    """The live S&P 500 model with and without the credit spread, under the corrected rules."""
+    import data
+    import features
+    import model
+    df = data.monthly_dataset()
+    for name, cols in {"now": features.FEATURES, "now+baa": features.FEATURES + ["baa"]}.items():
+        X, y, _, _ = features.build_features(df, cols)
+        say("index", set=name, **model.split_report(y, model.walk(X, y, "logistic")))
+
+
+JOBS = {"factors": factor_check, "index": index_lab, "stocks": stock_lab}
+
 if __name__ == "__main__":
+    import sys
     logging.basicConfig(level=logging.WARNING, format="%(message)s")
-    stock_lab()
+    for job in sys.argv[1:] or JOBS:
+        JOBS[job]()
