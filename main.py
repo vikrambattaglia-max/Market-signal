@@ -127,7 +127,7 @@ def start_lab():
     lab = Lazy("lab")
     if not os.environ.get("RENDER") or not lab.active():
         return
-    while not (_S["t"] and _ST["t"]):
+    while not (_S["data"] and _ST["t"]):
         time.sleep(10)
     lab.run(_cpu)
 
