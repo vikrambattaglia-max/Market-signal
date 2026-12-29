@@ -124,7 +124,7 @@ const ita = (v, d = 1) => v.toLocaleString("it-IT", {maximumFractionDigits: d});
 const SUBJ = [
   ["value", "Valore", "10 = la più economica rispetto agli utili", f => f.loss ? "È in perdita: non ha un P/E" : f.pe ? `P/E ${ita(f.pe)}: costa ${ita(f.pe)} volte gli utili di un anno` : ""],
   ["momentum", "Momentum", "10 = il prezzo è salito di più", f => f.ret12 != null ? `Nell'anno fino a un mese fa: ${sgn(f.ret12, 0)}%` : ""],
-  ["quality", "Qualità degli utili", "10 = utili più stabili e in crescita", f => [f.eps_growth != null ? `utili ${sgn(f.eps_growth, 0)}% in un anno` : "", f.reports ? `sopra le attese ${f.beats} volte su ${f.reports}` : ""].filter(Boolean).join(" · ")],
+  ["quality", "Qualità degli utili", "10 = utili che crescono di più e in modo regolare", f => [f.eps_growth != null ? `utili ${sgn(f.eps_growth, 0)}% in un anno` : "", f.reports ? `sopra le attese ${f.beats} volte su ${f.reports}` : ""].filter(Boolean).join(" · ")],
   ["calm", "Stabilità del prezzo", "10 = la più calma, quindi meno rischio", f => f.beta != null ? `Beta ${ita(f.beta, 2)}: quando la borsa si muove dell'1%, in media lei si muove del ${ita(f.beta, 2)}%` : ""],
 ];
 async function loadCard() {
@@ -139,7 +139,7 @@ async function loadCard() {
       <div class="cbar"><i style="width:${g ? g.grade * 10 : 0}%;background:var(--acc)"></i></div>
       <div class="mut">${g ? hint : "Troppo pochi dati per dare un voto"}</div>${f ? `<div class="fc">${esc(f)}</div>` : ""}</div>`;
   }).join("")}</div>
-  <p class="mut" style="margin:14px 0 0">La pagella descrive l'azione com'è oggi, non prevede se salirà: nelle nostre prove questi voti non hanno indovinato i mesi dopo. Un voto basso in Valore vuol dire "cara", non "cattiva".</p>`;
+  <p class="mut" style="margin:14px 0 0">La pagella descrive l'azione com'è oggi, non prevede se salirà: nelle nostre prove questi voti non hanno indovinato i mesi dopo. Un voto basso in Valore vuol dire "cara", non "cattiva". Il P/E usa gli utili totali: un trimestre con guadagni eccezionali può far sembrare un'azione più economica di com'è.</p>`;
 }
 loadCard();
 
