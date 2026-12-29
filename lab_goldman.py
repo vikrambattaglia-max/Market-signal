@@ -134,16 +134,15 @@ def walk(d, cal, test, cols, factory, h):
 
 
 def members() -> pd.DataFrame:
-    """When each company entered and left the S&P 500."""
+    """Day each of today's S&P 500 companies entered the index (renames keep the first date)."""
     import io
 
     import requests
-    u = "https://raw.githubusercontent.com/fja05680/sp500/master/sp500_ticker_start_end.csv"
-    r = requests.get(u, timeout=30)
+    r = requests.get(B.SP500, timeout=30)
     r.raise_for_status()
-    m = pd.read_csv(io.StringIO(r.text), parse_dates=["start_date", "end_date"])
-    m["ticker"] = m["ticker"].str.replace(".", "-", regex=False)
-    return m
+    c = pd.read_csv(io.StringIO(r.text))
+    return pd.DataFrame({"ticker": c["Symbol"].str.replace(".", "-", regex=False),
+                         "start_date": pd.to_datetime(c["Date added"], errors="coerce"), "end_date": pd.NaT}).dropna(subset=["start_date"])
 
 
 def fair_check(d, cal, site, cols, now):
@@ -160,7 +159,7 @@ def fair_check(d, cal, site, cols, now):
             for a, b in zip(g["start_date"], g["end_date"]):
                 ok.loc[i] |= (x >= a) & ((x <= b) if pd.notna(b) else True)
     p = d[ok].copy()
-    say("members", file_last=str(m[["start_date", "end_date"]].max().max()), kept=round(float(ok.mean()), 3),
+    say("members", dated=len(m), kept=round(float(ok.mean()), 3),
         site_2016=int(p.loc[(p["date"].dt.year == 2016) & p["ticker"].isin(site), "ticker"].nunique()))
     for h in (21, 5):
         p["y" if h == 21 else "y5"] = p.groupby("date")["excess" if h == 21 else "excess5"].rank(pct=True) - 0.5
