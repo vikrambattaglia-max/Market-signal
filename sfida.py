@@ -83,9 +83,10 @@ def measure(rd: dict, close: pd.DataFrame, end) -> dict:
         r = ret[s.index]
         win = r > r.median()                  # did it do better than half of the others?
         call = s >= s.median()
+        ic = s.corr(r, method="spearman")     # undefined on the first day: nothing has moved yet
         side = np.where(s[mine] >= 0, 1, -1)
         out["models"][n] = {"hit": round(float((win == call).mean()), 4),
-                            "ic": None if r.nunique() < 2 else round(float(s.corr(r, method="spearman")), 4), "n": int(len(s)),
+                            "ic": round(float(ic), 4) if np.isfinite(ic) else None, "n": int(len(s)),
                             "port": round(float((side * ret[mine]).mean()) - COST, 5)}
     return out
 
