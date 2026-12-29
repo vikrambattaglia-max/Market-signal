@@ -32,7 +32,7 @@ def say(k, **kw):
 class Net:
     """Three hidden layers (32-16-8), average of 5 seeds: the best model in Gu, Kelly & Xiu."""
     def fit(self, X, y):
-        self.m = [MLPRegressor((32, 16, 8), alpha=1e-2, learning_rate_init=1e-3, batch_size=2048, max_iter=12,
+        self.m = [MLPRegressor(hidden_layer_sizes=(32, 16, 8), alpha=1e-2, learning_rate_init=1e-3, batch_size=2048, max_iter=12,
                                early_stopping=True, n_iter_no_change=3, random_state=s).fit(X, y) for s in range(5)]
         return self
 
