@@ -1,6 +1,10 @@
 name: Prove del modello
 on:
   workflow_dispatch:
+    inputs:
+      jobs: {description: "factors, index, stocks, risk", default: risk}
+  push:
+    paths: [lab.py, risk.py]
 permissions:
   contents: read
 jobs:
@@ -12,4 +16,4 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: pip install -q -r requirements.txt lxml
-      - run: python -W ignore lab.py factors stocks
+      - run: python -W ignore lab.py ${{ inputs.jobs || 'risk' }}

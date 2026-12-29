@@ -203,7 +203,25 @@ def factor_check():
         say("index", set=name, **model.split_report(y, model.walk(X, y, "logistic")))
 
 
-JOBS = {"factors": factor_check, "index": index_lab, "stocks": stock_lab}
+def risk_lab():
+    """Volatility forecast against the simple guess 'same as last month'."""
+    import data
+    import risk
+    import stocks as S
+    names = list(S.STOCKS) + S.TRAINING_UNIVERSE
+    close = data.fetch_prices(names + ["SPY", "^VIX"], start=S.START)["Close"].copy()
+    vix = close.pop("^VIX")
+    d = risk.table(close, vix)
+    for name, cols in risk.SETS.items():
+        r = risk.walk_forward(d, cols, range(2016, d["date"].dt.year.max() + 1))
+        a, z = r[r["year"] < 2024], r[r["year"] >= 2024]
+        say("risk", set=name, sel=risk.metrics(a), hold=risk.metrics(z),
+            yours=risk.metrics(z[z["ticker"].isin(S.STOCKS)]),
+            inside_by_year={int(y): risk.metrics(q)["inside"] for y, q in r.groupby("year")})
+    say("today", **risk.forecast(close, vix, list(S.STOCKS)))
+
+
+JOBS = {"factors": factor_check, "index": index_lab, "stocks": stock_lab, "risk": risk_lab}
 
 if __name__ == "__main__":
     import sys
