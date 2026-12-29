@@ -1,7 +1,7 @@
 /* Keeps a copy of the pages in the browser, so they open at once even while the free
    server is waking up. The copy is refreshed in the background at every visit. */
-const CACHE = "market-signal-v2";
-const SHELL = ["/", "/app.js", "/style.css", "/titolo.html", "/titolo.js", "/portafoglio.html", "/portfolio.js", "/how.html"];
+const CACHE = "market-signal-v3";
+const SHELL = ["/", "/app.js", "/style.css", "/titolo.html", "/titolo.js", "/portafoglio.html", "/portfolio.js", "/how.html", "/classifica.html", "/classifica.js"];
 const ours = r => r.ok && r.headers.get("X-Market-Signal");
 self.addEventListener("install", e => {
   self.skipWaiting();

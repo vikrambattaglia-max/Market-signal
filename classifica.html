@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0c10">
+<title>Classifica · Market Signal</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="wrap">
+  <a class="brand" href="/"><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#0a0c10" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></span><span class="bt">Market Signal</span></a>
+  <nav><a href="/">Dashboard</a><a class="on" href="classifica.html">Classifica</a><a href="portafoglio.html">Portafoglio</a><a href="how.html">Come funziona</a></nav>
+</div></header>
+<main class="wrap">
+  <div class="sec" style="margin-top:26px"><div><h2 style="font-size:30px">Chi salirà e chi scenderà di più</h2>
+  <p>Secondo il modello, nei prossimi 21 giorni di borsa (circa un mese) e <b>rispetto all'S&amp;P 500</b>. <span id="rk-date"></span></p></div></div>
+
+  <div class="eyebrow">Tra le tue azioni</div>
+  <div class="cols" id="rk-mine"><div class="skel"></div><div class="skel"></div></div>
+  <p class="mut" id="rk-note"></p>
+
+  <div class="eyebrow" style="margin-top:26px" id="rk-allh">Tra tutte le azioni che il modello conosce</div>
+  <div class="cols">
+    <div class="card"><h3>Attese più in alto</h3><p class="sub">Le più ottimiste, dalla prima in giù</p><div class="scroll" id="rk-top"><span class="mut">Caricamento…</span></div></div>
+    <div class="card"><h3>Attese più in basso</h3><p class="sub">Le più pessimiste, dall'ultima in su</p><div class="scroll" id="rk-low"><span class="mut">Caricamento…</span></div></div>
+  </div>
+
+  <div class="card" style="margin-top:16px"><h3>Quanto ci ha azzeccato questa classifica</h3>
+  <p class="sub">Ogni mese dal 2024 a oggi: cosa hanno fatto dopo le azioni messe in cima e in fondo, rispetto all'S&amp;P 500.</p>
+  <div id="rk-check"><span class="mut">Calcolo…</span></div></div>
+
+  <footer><b>Strumento educativo, non consulenza finanziaria.</b> Nessuna garanzia di risultati. Vendere allo scoperto può far perdere più di quanto investito.</footer>
+</main>
+<script src="app.js"></script>
+<script src="classifica.js"></script>
+</body>
+</html>

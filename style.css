@@ -147,3 +147,4 @@ a.stocklink{color:inherit;display:block}
 .risk b::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;background:var(--mut)}
 .risk.medium b::before{background:var(--acc)}.risk.high b::before,.risk.extreme b::before{background:var(--gold)}
 .risk.extreme b{color:var(--gold)}.risk span{font-family:var(--mono)}
+@media(max-width:430px){nav a{margin-left:9px;font-size:12px}}

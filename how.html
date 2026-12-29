@@ -10,7 +10,7 @@
 <body>
 <header><div class="wrap">
   <a class="brand" href="/"><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#0a0c10" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></span><span class="bt">Market Signal</span></a>
-  <nav><a href="/">Dashboard</a><a href="portafoglio.html">Portafoglio</a><a class="on" href="how.html">Come funziona</a></nav>
+  <nav><a href="/">Dashboard</a><a href="classifica.html">Classifica</a><a href="portafoglio.html">Portafoglio</a><a class="on" href="how.html">Come funziona</a></nav>
 </div></header>
 <main class="wrap prose">
 <h1>Come funziona</h1>
@@ -45,6 +45,9 @@
 <li><b>Volumi</b> recenti rispetto all'ultimo anno.</li></ul>
 <p>Due modelli in gara: regressione logistica e gradient boosting. Il vincitore è scelto solo sugli anni 2016–2023; dal 2024 in poi sono anni "di verifica" mai usati per nessuna scelta, ed è quel risultato che vedi sulla dashboard.</p>
 <p>Anthropic e SpaceX hanno pochi mesi di storia: per loro mancano i fattori lunghi e il segnale è meno affidabile.</p></div>
+
+<div class="card"><h2>Classifica</h2>
+<p>La pagina <a href="classifica.html">Classifica</a> ordina le azioni dalla più ottimista alla più pessimista secondo il modello delle azioni, lo stesso dei segnali SU e GIÙ. La prima è quella che il modello si aspetta faccia meglio dell'S&amp;P 500, l'ultima quella che si aspetta faccia peggio. Se tutta la borsa scende può scendere anche la prima. Sotto la classifica c'è cosa è successo davvero alle azioni scelte in passato.</p></div>
 
 <div class="card"><h2>Rischio: quanto potrebbe muoversi</h2>
 <p>La direzione è quasi imprevedibile, la <b>grandezza</b> dei movimenti molto meno: i periodi calmi e quelli nervosi durano settimane. Il modello guarda la volatilità del titolo nell'ultima settimana, nell'ultimo mese, negli ultimi tre mesi e nell'ultimo anno, più quella dell'S&amp;P 500 e il VIX, e prevede quella dei prossimi 21 giorni di borsa.</p>

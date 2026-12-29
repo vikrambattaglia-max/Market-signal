@@ -111,15 +111,15 @@ def level(vol: float) -> str:
     return "low" if vol < 0.25 else "medium" if vol < 0.40 else "high" if vol < 0.60 else "extreme"
 
 
-def forecast(close: pd.DataFrame, vix: pd.Series, mine) -> dict:
-    """Today's forecast for the chosen stocks + the check on 2024 onwards."""
+def forecast(close: pd.DataFrame, vix: pd.Series, mine, show=None) -> dict:
+    """Today's forecast for the stocks to show (default: mine) + the check on 2024 onwards."""
     d = table(close, vix)
     cols = SETS[CHOSEN]
     r = walk_forward(d, cols, range(2024, d["date"].dt.year.max() + 1))
     cal = np.array(d.attrs["cal"], dtype="datetime64[ns]")
     tr = d[d["date"].isin(cal[::5])].dropna(subset=["next_vol", "next_ret", "vix", "m21"])
     m = Model().fit(tr, cols)
-    now = d[d["ticker"].isin(mine)].dropna(subset=cols).sort_values("date").groupby("ticker").tail(1)
+    now = d[d["ticker"].isin(show or mine)].dropna(subset=cols).sort_values("date").groupby("ticker").tail(1)
     lo, hi = m.range(now)
     vol = np.exp(m.log_vol(now))
     out = {}

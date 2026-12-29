@@ -282,6 +282,16 @@ def portfolio_page():
     return page("portafoglio.html", "text/html")
 
 
+@app.get("/classifica.html")
+def ranking_page():
+    return page("classifica.html", "text/html")
+
+
+@app.get("/classifica.js")
+def ranking_js():
+    return page("classifica.js", "text/javascript")
+
+
 @app.get("/portfolio.js")
 def portfolio_js():
     return page("portfolio.js", "text/javascript")

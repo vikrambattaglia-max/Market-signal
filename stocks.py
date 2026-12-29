@@ -68,6 +68,27 @@ TRAINING_UNIVERSE = [
     "CAT", "DE", "BA", "GE", "HON", "LMT", "RTX", "NOC", "UPS", "UNP", "MMM",
     "NEE", "DUK", "SO", "LIN", "APD", "FCX", "NEM", "T", "VZ", "CMCSA", "PLD", "AMT", "SPG",
 ]
+EXTRA_NAMES = {
+    "AVGO": "Broadcom", "ORCL": "Oracle", "ADBE": "Adobe", "CRM": "Salesforce", "AMD": "AMD",
+    "INTC": "Intel", "QCOM": "Qualcomm", "TXN": "Texas Instruments", "CSCO": "Cisco", "IBM": "IBM",
+    "NFLX": "Netflix", "JPM": "JPMorgan Chase", "BAC": "Bank of America", "WFC": "Wells Fargo",
+    "GS": "Goldman Sachs", "MS": "Morgan Stanley", "C": "Citigroup", "AXP": "American Express",
+    "BLK": "BlackRock", "SCHW": "Charles Schwab", "V": "Visa", "MA": "Mastercard",
+    "JNJ": "Johnson & Johnson", "UNH": "UnitedHealth", "PFE": "Pfizer", "MRK": "Merck",
+    "ABBV": "AbbVie", "LLY": "Eli Lilly", "TMO": "Thermo Fisher", "ABT": "Abbott",
+    "BMY": "Bristol Myers Squibb", "AMGN": "Amgen", "GILD": "Gilead", "CVS": "CVS Health",
+    "MDT": "Medtronic", "XOM": "ExxonMobil", "CVX": "Chevron", "COP": "ConocoPhillips",
+    "SLB": "SLB", "OXY": "Occidental", "EOG": "EOG Resources", "PG": "Procter & Gamble",
+    "KO": "Coca-Cola", "PEP": "PepsiCo", "WMT": "Walmart", "COST": "Costco", "HD": "Home Depot",
+    "LOW": "Lowe's", "MCD": "McDonald's", "NKE": "Nike", "SBUX": "Starbucks", "TGT": "Target",
+    "DIS": "Disney", "CAT": "Caterpillar", "DE": "Deere", "BA": "Boeing", "GE": "GE Aerospace",
+    "HON": "Honeywell", "LMT": "Lockheed Martin", "RTX": "RTX", "NOC": "Northrop Grumman",
+    "UPS": "UPS", "UNP": "Union Pacific", "MMM": "3M", "NEE": "NextEra Energy",
+    "DUK": "Duke Energy", "SO": "Southern Company", "LIN": "Linde", "APD": "Air Products",
+    "FCX": "Freeport-McMoRan", "NEM": "Newmont", "T": "AT&T", "VZ": "Verizon", "CMCSA": "Comcast",
+    "PLD": "Prologis", "AMT": "American Tower", "SPG": "Simon Property",
+}
+TOP = 5                  # length of the ranking over the whole universe
 FEATURES = ["r21", "r63", "r126", "mom12_1", "vol21", "vol63", "hi252", "ma50", "volu"]
 HORIZON = 21
 START = "2010-01-01"
@@ -182,7 +203,7 @@ def walk_forward(panel, factory, years):
         rows.append(pd.DataFrame({
             "p": m.predict_proba(te[FEATURES])[:, 1], "base": tr["beat"].mean(),
             "y": te["beat"].values, "excess": te["excess"].values,
-            "ticker": te["ticker"].values, "year": year}))
+            "ticker": te["ticker"].values, "date": te["date"].values, "year": year}))
     return pd.concat(rows) if rows else pd.DataFrame()
 
 
@@ -195,16 +216,41 @@ def evaluate(panel) -> dict:
         score = {n: _metrics(d["p"], d["base"], d["y"], d["excess"])["balanced_accuracy"]
                  for n, d in sel.items() if not d.empty}
     best = max(score, key=score.get) if score else "logistic"
-    hold = walk_forward(panel, MODELS[best], range(HOLDOUT_FROM, last + 1))
+    hold = walk_forward(panel, MODELS[best], range(HOLDOUT_FROM, last + 1)).reset_index(drop=True)
     out = {"chosen": best, "chosen_label": LABELS[best], "selection": score}
     if not hold.empty:
         mine = hold[hold["ticker"].isin(STOCKS)]
         out["holdout"] = _metrics(hold["p"], hold["base"], hold["y"], hold["excess"])
         out["holdout_yours"] = (_metrics(mine["p"], mine["base"], mine["y"], mine["excess"])
                                 if len(mine) > 30 else None)
+        out["picks"] = {"yours": picks_check(mine, 1), "all": picks_check(hold, TOP)}
         out["holdout_years"] = f"{HOLDOUT_FROM}–{last}"
     log.warning("stock model evaluation: %s", out)
     return out
+
+
+def picks_check(d: pd.DataFrame, n: int) -> dict | None:
+    """What happened to the n stocks at the top and at the bottom of the ranking, each month."""
+    top, low, best, worst, total = [], [], 0, 0, 0
+    for _, g in d.groupby("date"):
+        if len(g) < 2 * n + 2:
+            continue
+        g = g.assign(edge=g["p"] - g["base"]).sort_values("edge", ascending=False)
+        top.append(g["excess"].head(n).mean())
+        low.append(g["excess"].tail(n).mean())
+        best += int(g["excess"].idxmax() in g.index[:n]) if g.index.is_unique else 0
+        worst += int(g["excess"].idxmin() in g.index[-n:]) if g.index.is_unique else 0
+        total += len(g)
+    if len(top) < 12:
+        return None
+    top, low = np.array(top), np.array(low)
+    gap = top - low
+    return {"months": len(top), "n": n,
+            "top_pct": round(float(top.mean()) * 100, 2), "low_pct": round(float(low.mean()) * 100, 2),
+            "top_beats_low": round(float((gap > 0).mean()), 3),      # 0.5 = chance
+            "gap_t": round(float(gap.mean() / gap.std(ddof=1) * np.sqrt(len(gap))), 2),  # under 2 = could be luck
+            "best_found": round(best / len(top), 3), "worst_found": round(worst / len(top), 3),
+            "chance": round(n * len(top) / total, 3)}
 
 
 # ------------------------------------------------------------------ the old model (for "before")
@@ -280,6 +326,16 @@ def predict(panel, close, vix=None) -> dict:
             "risk": danger["stocks"].get(t),
         })
     out.sort(key=lambda x: x["edge"], reverse=True)
+
+    # the same ranking over every stock the model knows
+    last = panel["date"].max()
+    wide = panel[panel["date"] == last]
+    score = pd.Series(model.predict_proba(wide[FEATURES])[:, 1] - base, index=wide["ticker"]).sort_values(ascending=False)
+    row = lambda t: {"ticker": t, "name": STOCKS.get(t) or EXTRA_NAMES.get(t, t), "mine": t in STOCKS,
+                     "edge": round(float(score[t]), 3), "prob_up": round(float(score[t] + base), 3),
+                     "risk": danger["stocks"].get(t)}
+    ranking = {"top": [row(t) for t in score.index[:TOP]],
+               "low": [row(t) for t in score.index[::-1][:TOP]], "total": len(score)}
     report = ev.get("holdout") or {}
     return {
         "target": "beat_spy",
@@ -287,6 +343,8 @@ def predict(panel, close, vix=None) -> dict:
         "base_rate": round(base, 3),
         "model": ev["chosen_label"],
         "stocks": out,
+        "ranking": ranking,
+        "as_of": last.strftime("%Y-%m-%d"),
         "evaluation": ev,
         "report": {**report, "baseline_always_up": report.get("baseline")} if report else {},
         "before": old_report(close, vix) if vix is not None else {},
@@ -301,7 +359,7 @@ def safe_risk(close, vix) -> dict:
     """Expected size of next month's move (risk.py). The signals must work even if this fails."""
     try:
         import risk
-        return risk.forecast(close, vix, list(STOCKS))
+        return risk.forecast(close, vix, list(STOCKS), list(STOCKS) + TRAINING_UNIVERSE)
     except Exception:  # noqa: BLE001
         log.exception("risk forecast failed")
         return {"stocks": {}, "check": None}
