@@ -41,12 +41,17 @@ def table(close: pd.DataFrame, vix: pd.Series) -> pd.DataFrame:
     mkt = pd.DataFrame({"m21": np.log(f["v21"]["SPY"]),
                         "vix": np.log(vix.reindex(cal).ffill(limit=5) / 100)})
     own = [c for c in px.columns if c != "SPY"]
-    d = pd.DataFrame({k: v[own].stack(future_stack=True) for k, v in f.items()})
+    # only the days that are used (training, tests, the last week): the free server is small
+    use = np.zeros(len(cal), dtype=bool)
+    use[::5] = use[::H] = use[-5:] = True
+    d = pd.DataFrame({k: v.loc[use, own].astype("float32").stack(future_stack=True) for k, v in f.items()})
     d.index.names = ["date", "ticker"]
     d = d[d["v21"].notna() & d["v5"].notna()]
     for k in ("v5", "v21", "v63", "v252", "next_vol"):
         d[k] = np.log(d[k])
-    return d.reset_index().merge(mkt, left_on="date", right_index=True)
+    d = d.reset_index().merge(mkt, left_on="date", right_index=True)
+    d.attrs["cal"] = list(cal)
+    return d
 
 
 class Model:
@@ -71,7 +76,7 @@ class Model:
 
 def walk_forward(d, cols, years):
     """Predictions for each year from a model that saw only earlier outcomes."""
-    cal = np.sort(d["date"].unique())
+    cal = np.array(d.attrs["cal"], dtype="datetime64[ns]")
     ok = d.dropna(subset=["next_vol", "next_ret", "vix", "m21"])
     train, test = ok[ok["date"].isin(cal[::5])], ok[ok["date"].isin(cal[::H])]
     out = []
@@ -111,7 +116,7 @@ def forecast(close: pd.DataFrame, vix: pd.Series, mine) -> dict:
     d = table(close, vix)
     cols = SETS[CHOSEN]
     r = walk_forward(d, cols, range(2024, d["date"].dt.year.max() + 1))
-    cal = np.sort(d["date"].unique())
+    cal = np.array(d.attrs["cal"], dtype="datetime64[ns]")
     tr = d[d["date"].isin(cal[::5])].dropna(subset=["next_vol", "next_ret", "vix", "m21"])
     m = Model().fit(tr, cols)
     now = d[d["ticker"].isin(mine)].dropna(subset=cols).sort_values("date").groupby("ticker").tail(1)
