@@ -67,7 +67,8 @@ def get_eps(names):
     return out
 
 
-def build():
+def build(extra=None):
+    """extra(names, adj, spy, sector) can add more raw factors, turned into ranks like the others."""
     import yfinance as yf
     site = list(S.STOCKS) + S.TRAINING_UNIVERSE
     c = pd.read_csv(io.StringIO(requests.get(SP500, timeout=30).text))
@@ -91,15 +92,20 @@ def build():
     v = vol.copy()
     v["SPY"] = px["Volume"]["SPY"]
     f.update({f"now_{a}": b.astype("float32") for a, b in S.wide_features(full, v).items()})
-    ex = (adj.shift(-H) / adj - 1).sub(spy.shift(-H) / spy - 1, axis=0)
+    if extra:
+        f.update(F.ranks(extra(names, adj, spy, sector)))
+    fut = lambda h: (adj.shift(-h) / adj - 1).sub(spy.shift(-h) / spy - 1, axis=0)
+    ex = fut(H)
     use = np.zeros(len(cal), bool)
     use[::5] = use[::H] = True
     d = pd.DataFrame({a: b.loc[use, names].stack(future_stack=True) for a, b in f.items()})
     d["excess"] = ex.loc[use].stack(future_stack=True)
+    d["excess5"] = fut(5).loc[use].stack(future_stack=True)
     d.index.names = ["date", "ticker"]
     d = d.reset_index()
     d = d[d["now_r21"].notna()]
     d["y"] = d.groupby("date")["excess"].rank(pct=True) - 0.5
+    d["sector"] = d["ticker"].map(sector)
     cover = {a: round(float(d.loc[d["date"] >= "2012", a].notna().mean()), 2) for a in F.PUBLIC_ALL}
     say("coverage", **cover)
     return d, cal, site

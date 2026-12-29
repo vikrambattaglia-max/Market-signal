@@ -1,8 +1,10 @@
 name: Prove del modello
 on:
+  push:
+    paths: [lab_goldman.py]
   workflow_dispatch:
     inputs:
-      jobs: {description: "factors, index, stocks, risk, or big", default: risk}
+      jobs: {description: "factors, index, stocks, risk, big or goldman", default: risk}
 permissions:
   contents: read
 jobs:
@@ -15,6 +17,8 @@ jobs:
         with: {python-version: "3.12"}
       - run: pip install -q -r requirements.txt lxml
       - run: python -W ignore lab.py ${{ inputs.jobs || 'risk' }}
-        if: inputs.jobs != 'big'
+        if: inputs.jobs != 'big' && inputs.jobs != 'goldman' && github.event_name != 'push'
       - run: python -W ignore lab_big.py
         if: inputs.jobs == 'big'
+      - run: python -W ignore lab_goldman.py
+        if: inputs.jobs == 'goldman' || github.event_name == 'push'
