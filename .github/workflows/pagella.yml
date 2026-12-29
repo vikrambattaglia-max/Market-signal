@@ -1,0 +1,29 @@
+name: Pagella delle azioni
+on:
+  schedule:
+    - cron: "37 22 * * 1-5"   # weekdays, after the US market closes
+  workflow_dispatch:
+  push:
+    paths: [scorecard.py]
+permissions:
+  contents: write
+jobs:
+  pagella:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q -r requirements.txt lxml
+      - run: python -W ignore scorecard.py /tmp/scorecard.json
+      - name: Save in the data branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan data
+          git rm -rfq --cached .
+          cp /tmp/scorecard.json scorecard.json
+          git add -f scorecard.json
+          git commit -qm "Pagella del $(date -u +%F)"
+          git push -qf origin data

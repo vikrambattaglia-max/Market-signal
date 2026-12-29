@@ -119,6 +119,30 @@ async function loadChart() {
   catch (e) { $("qchart").innerHTML = `<p class="mut">Grafico non disponibile: ${esc(e.message)}</p>`; }
 }
 
+/* ---------- report card ---------- */
+const ita = (v, d = 1) => v.toLocaleString("it-IT", {maximumFractionDigits: d});
+const SUBJ = [
+  ["value", "Valore", "10 = la più economica rispetto agli utili", f => f.loss ? "È in perdita: non ha un P/E" : f.pe ? `P/E ${ita(f.pe)}: costa ${ita(f.pe)} volte gli utili di un anno` : ""],
+  ["momentum", "Momentum", "10 = il prezzo è salito di più", f => f.ret12 != null ? `Nell'anno fino a un mese fa: ${sgn(f.ret12, 0)}%` : ""],
+  ["quality", "Qualità degli utili", "10 = utili più stabili e in crescita", f => [f.eps_growth != null ? `utili ${sgn(f.eps_growth, 0)}% in un anno` : "", f.reports ? `sopra le attese ${f.beats} volte su ${f.reports}` : ""].filter(Boolean).join(" · ")],
+  ["calm", "Stabilità del prezzo", "10 = la più calma, quindi meno rischio", f => f.beta != null ? `Beta ${ita(f.beta, 2)}: quando la borsa si muove dell'1%, in media lei si muove del ${ita(f.beta, 2)}%` : ""],
+];
+async function loadCard() {
+  let d;
+  try { d = await api("/api/scorecard?t=" + encodeURIComponent(T)); }
+  catch { $("pg").innerHTML = '<span class="mut">Pagella non disponibile in questo momento.</span>'; return; }
+  if (!d.card) { $("pg").innerHTML = '<span class="mut">Ancora nessuna pagella per questa azione.</span>'; return; }
+  $("pgs").textContent = `Voti da 1 a 10 rispetto a ${d.universe} azioni, quasi tutte dell'S&P 500 · dati del ${new Date(d.as_of).toLocaleDateString("it-IT", {day: "numeric", month: "long"})}`;
+  $("pg").innerHTML = `<div class="pgrid">${SUBJ.map(([k, name, hint, fact]) => {
+    const g = d.card.grades[k], f = fact(d.card.facts);
+    return `<div class="subj"><div class="sh"><b>${name}</b><span class="gr">${g ? g.grade : "—"}</span></div>
+      <div class="cbar"><i style="width:${g ? g.grade * 10 : 0}%;background:var(--acc)"></i></div>
+      <div class="mut">${g ? hint : "Troppo pochi dati per dare un voto"}</div>${f ? `<div class="fc">${esc(f)}</div>` : ""}</div>`;
+  }).join("")}</div>
+  <p class="mut" style="margin:14px 0 0">La pagella descrive l'azione com'è oggi, non prevede se salirà: nelle nostre prove questi voti non hanno indovinato i mesi dopo. Un voto basso in Valore vuol dire "cara", non "cattiva".</p>`;
+}
+loadCard();
+
 tabs();
 loadQuote().then(loadChart);
 setInterval(() => {

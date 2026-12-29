@@ -223,6 +223,28 @@ def get_quote(t: str):
             "model_horizon": stocks.HORIZON, "disclaimer": DISCLAIMER}
 
 
+SCORECARD = "https://raw.githubusercontent.com/vikrambattaglia-max/Market-signal/data/scorecard.json"
+
+
+@app.get("/api/scorecard")
+def get_scorecard(t: str):
+    """Grades computed every evening by GitHub Actions (scorecard.py)."""
+    t = _ticker(t)
+
+    def load():
+        import requests
+        r = requests.get(SCORECARD, timeout=15)
+        r.raise_for_status()
+        return r.json()
+
+    try:
+        d = data._cached("scorecard", 1800, load)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("scorecard not available: %s", exc)
+        raise HTTPException(502, detail={"status": "error", "error": "pagella non disponibile"})
+    return {"as_of": d["as_of"], "universe": d["universe"], "card": d["stocks"].get(t), "disclaimer": DISCLAIMER}
+
+
 @app.get("/api/history")
 def get_history(t: str, r: str = "1G"):
     t = _ticker(t)

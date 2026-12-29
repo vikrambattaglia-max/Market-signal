@@ -148,3 +148,7 @@ a.stocklink{color:inherit;display:block}
 .risk.medium b::before{background:var(--acc)}.risk.high b::before,.risk.extreme b::before{background:var(--gold)}
 .risk.extreme b{color:var(--gold)}.risk span{font-family:var(--mono)}
 @media(max-width:430px){nav a{margin-left:9px;font-size:12px}}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.subj{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:14px;font-size:13px}
+.subj .sh{display:flex;justify-content:space-between;align-items:baseline;font-size:14px}.subj .gr{font:700 26px/1 var(--mono)}
+.subj .cbar{background:var(--line);margin:8px 0}.subj .mut{font-size:12px}.subj .fc{margin-top:6px}
