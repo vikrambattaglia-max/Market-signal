@@ -7,7 +7,7 @@ scorecard.json in the "data" branch; the site only reads that file.
 Grades 1-10 are tenths of the ranking among all stocks with data (10 = top 10%):
   value      last 12 months of earnings over price (10 = cheapest)
   momentum   price trend of the last 6 and 12 months, last month left out
-  quality    stable and growing earnings per share
+  quality    earnings per share that grow, and do so regularly
   calm       low volatility of its own and low beta (10 = calmest)
 """
 import json
@@ -28,6 +28,22 @@ def grade(rank: pd.Series) -> pd.Series:
     return np.ceil(p * 10).clip(1, 10).astype(int), p
 
 
+def quality(eps: dict, today) -> tuple[pd.Series, pd.Series]:
+    """(growth, stability). Growth: last 4 quarters against the 4 before. Stability: how
+    regular the year-on-year changes are, so steady growth counts as stable."""
+    grow, calm = {}, {}
+    for t, d in eps.items():
+        e = d["eps"].loc[:today]
+        if len(e) < 12 or e.index[-1] < today - pd.Timedelta(days=200):
+            continue
+        size = e.tail(12).abs().mean()
+        yoy = (e - e.shift(4)).tail(8)
+        if size > 0 and len(yoy.dropna()) == 8:
+            grow[t] = (e.iloc[-4:].sum() - e.iloc[-8:-4].sum()) / (4 * size)
+            calm[t] = -yoy.std() / size
+    return pd.Series(grow, dtype=float), pd.Series(calm, dtype=float)
+
+
 def build(close, adj, high, low, volume, div, eps, sector) -> dict:
     names = [c for c in close.columns if c != "SPY"]
     spy = adj["SPY"]
@@ -36,8 +52,9 @@ def build(close, adj, high, low, volume, div, eps, sector) -> dict:
     last = {k: v.replace([np.inf, -np.inf], np.nan).iloc[-1] for k, v in raw.items()}
     r = {k: v.rank(pct=True) for k, v in last.items()}
     both = lambda a, b: (a + b) / 2                       # missing if either is missing
+    g_eps, s_eps = (q[q.index.isin(names)].rank(pct=True) for q in quality(eps, close.index[-1]))
     parts = {"value": r["ep"], "momentum": both(r["mom6"], r["mom12"]),
-             "quality": both(r["estab"], r["egrow"]), "calm": both(1 - r["idiovol"], 1 - r["beta"])}
+             "quality": both(g_eps, s_eps), "calm": both(1 - r["idiovol"], 1 - r["beta"])}
     graded = {k: grade(v) for k, v in parts.items()}
     num = lambda v, n=3: None if v is None or not np.isfinite(v) else round(float(v), n)
     out = {}
@@ -85,6 +102,8 @@ def main(path):
     with open(path, "w") as f:
         json.dump(res, f, allow_nan=False)
     print(json.dumps(res))
+    for t in ("GOOGL", "AMZN", "MSFT", "META", "RHM.DE", "NRG"):
+        print("EPS", t, eps[t]["eps"].tail(12).round(2).tolist())
 
 
 if __name__ == "__main__":
