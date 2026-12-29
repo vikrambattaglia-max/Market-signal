@@ -74,7 +74,7 @@ function renderChallenge(d) {
       ${open ? `<p class="mut" style="margin:6px 0 0">Mese in corso, segnali del ${dd(open.date)}. Prezzi del ${dd(d.as_of)}.</p>${signalTable(open, d.names)}` : ""}
       ${done.length ? `<div class="scroll" style="margin-top:14px"><table><tr><th>Mese</th><th>Sito</th><th>Goldman</th><th>Compra e tieni</th></tr>${done.map(r => `<tr><td>${dm(r.date)}</td>${["site", "goldman"].map(n => `<td class="${cc(r.result.models[n].port)}">${sgn(r.result.models[n].port)}%</td>`).join("")}<td class="${cc(r.result.bench)}">${sgn(r.result.bench)}%</td></tr>`).join("")}</table></div>` : ""}`;
   }
-  $("sf").innerHTML = h + `<p class="mut" style="margin:14px 0 0"><b>Regola, fissata il 29 dicembre 2026:</b> la replica Goldman sostituisce il modello del sito solo se, dopo almeno ${k.need} mesi chiusi, è avanti sia nelle azioni indovinate (su tutte e 89) sia nei soldi (sulle tue 12). Anche allora può essere fortuna: sei mesi sono pochi. SU nella replica vuol dire "meglio della metà delle altre azioni". Per Anthropic, SpaceX, Tempus AI e Rheinmetall ha pochi dati o nessuna copertura degli analisti.</p>`;
+  $("sf").innerHTML = h + `<p class="mut" style="margin:14px 0 0"><b>Regola, fissata il 29 dicembre 2026:</b> la replica Goldman sostituisce il modello del sito solo se, dopo almeno ${k.need} mesi chiusi, è avanti sia nelle azioni indovinate (su tutte e 89) sia nei soldi (sulle tue 12). Anche allora può essere fortuna: sei mesi sono pochi. SU nella replica vuol dire "meglio della metà delle altre azioni". Anthropic entra nella sfida quando avrà almeno 60 giorni di prezzi. Per SpaceX, Tempus AI e Rheinmetall la replica ha meno dati, quindi è meno affidabile.</p>`;
 }
 
 (async () => {
