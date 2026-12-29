@@ -20,5 +20,5 @@ jobs:
         if: inputs.jobs != 'big' && inputs.jobs != 'goldman' && github.event_name != 'push'
       - run: python -W ignore lab_big.py
         if: inputs.jobs == 'big'
-      - run: python -W ignore lab_goldman.py
+      - run: python -W ignore lab_goldman.py fair
         if: inputs.jobs == 'goldman' || github.event_name == 'push'

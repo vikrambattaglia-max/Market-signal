@@ -13,6 +13,7 @@ the live model only if, on the 89 stocks of the site, its rank correlation in 20
 t >= 2.5 (stricter than before: this is another round of tries) and stays positive in 2024+.
 """
 import json
+import sys
 import time
 
 import numpy as np
@@ -132,6 +133,56 @@ def walk(d, cal, test, cols, factory, h):
     return pd.concat(out)
 
 
+def members() -> pd.DataFrame:
+    """When each company entered and left the S&P 500."""
+    import io
+
+    import requests
+    u = "https://raw.githubusercontent.com/fja05680/sp500/master/sp500_ticker_start_end.csv"
+    r = requests.get(u, timeout=30)
+    r.raise_for_status()
+    m = pd.read_csv(io.StringIO(r.text), parse_dates=["start_date", "end_date"])
+    m["ticker"] = m["ticker"].str.replace(".", "-", regex=False)
+    return m
+
+
+def fair_check(d, cal, site, cols, now):
+    """Second look at a version that passed: today's S&P 500 is a list of winners, and a
+    model can score just by liking stocks that later rose enough to be added. Here a stock
+    counts, in training and in tests, only on days when it was ALREADY in the index.
+    Same rule to pass: t >= 2.5 in 2016-2023 on the site's stocks, still positive in 2024+."""
+    m = members()
+    ok = pd.Series(False, index=d.index)
+    for t, g in m.groupby("ticker"):
+        i = d.index[d["ticker"] == t]
+        if len(i):
+            x = d.loc[i, "date"]
+            for a, b in zip(g["start_date"], g["end_date"]):
+                ok.loc[i] |= (x >= a) & ((x <= b) if pd.notna(b) else True)
+    p = d[ok].copy()
+    say("members", file_last=str(m[["start_date", "end_date"]].max().max()), kept=round(float(ok.mean()), 3),
+        site_2016=int(p.loc[(p["date"].dt.year == 2016) & p["ticker"].isin(site), "ticker"].nunique()))
+    for h in (21, 5):
+        p["y" if h == 21 else "y5"] = p.groupby("date")["excess" if h == 21 else "excess5"].rank(pct=True) - 0.5
+    p = composite(p)
+    for h in (21, 5):
+        ex = "excess" if h == 21 else "excess5"
+        for tn, test in (("89", site), ("500", sorted(p["ticker"].unique()))):
+            q = p[p["ticker"].isin(test) & p["date"].isin(cal[::h]) & p[ex].notna()]
+            r = q[["date", "ticker"]].assign(excess=q[ex], s=q["goldman"])
+            z = r["date"] >= "2024"
+            say("fair", h=h, test=tn, what="goldman", sel=B.report(r[(r["date"] >= "2016") & ~z]), hold=B.report(r[z]))
+            for n, cs in (("live", now), ("goldman", cols), ("live+goldman", now + cols)):
+                for k in ("ridge", "trees"):
+                    r = walk(p, cal, test, cs, B.MODELS[k], h)
+                    z = r["date"] >= "2024"
+                    say("fair", h=h, test=tn, what=f"{n}/{k}", sel=B.report(r[~z]), hold=B.report(r[z]))
+    tr = d[d["date"].isin(cal[::5]) & d["y"].notna() & (d["date"] >= "2012-06") & (d["date"] < "2023-12")]
+    for name, x in (("today's list", tr), ("members only", tr[ok.reindex(tr.index)])):
+        w = B.MODELS["ridge"]().fit(x[cols].fillna(0.5).values - 0.5, x["y"].values).coef_
+        say("weights", data=name, **{c: round(float(v), 3) for c, v in zip(cols, w)})
+
+
 def main():
     import stocks as S
     d, cal, site = B.build(extra)
@@ -144,6 +195,9 @@ def main():
     everyone = sorted(d["ticker"].unique())
     cols = [c for v in PILLARS.values() for c in v]
     now = [c for c in d if c.startswith("now_")]
+    fair_check(d, cal, site, cols, now)
+    if "fair" in sys.argv:
+        return
     for h in (21, 5):
         ex = "excess" if h == 21 else "excess5"
         for tn, test in (("89", site), ("500", everyone)):
