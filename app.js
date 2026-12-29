@@ -6,6 +6,8 @@ const LBL = {UP: "SU", DOWN: "GIÙ"}, ARW = {UP: "↑", DOWN: "↓"};
 const FACT = {mom6: "Momentum 6m", vol_trend: "Volumi", vix: "VIX", curve: "Curva 10a−2a", d_ff: "Δ tassi Fed 6m", infl: "Inflazione", d_unr: "Δ disoccupazione 6m", vrp: "Premio volatilità", baa: "Spread credito Baa", ma10: "Vs media 10 mesi"};
 const num = (v, d) => v.toFixed(d).replace(".", ",");
 const FFMT = {mom6: v => sgn(v) + "%", vol_trend: v => sgn(v, 0) + "%", vix: v => num(v, 1), curve: v => num(v, 2), d_ff: v => (v >= 0 ? "+" : "") + num(v, 2), infl: v => pc(v), d_unr: v => (v >= 0 ? "+" : "") + num(v, 1), vrp: v => num(v, 1), baa: v => num(v, 2), ma10: v => sgn(v) + "%"};
+const RISK = {low: "Rischio basso", medium: "Rischio medio", high: "Rischio alto", extreme: "Rischio molto alto"};
+const rrange = k => `da ${sgn(k.low, 0)}% a ${sgn(k.high, 0)}%`;
 let M = "logistic";
 
 async function api(u) {
@@ -93,7 +95,7 @@ function renderAcc(sig, st) {
     box("Solo le tue 12", y ? pc(y.balanced_accuracy, 1) : "n/d", y ? `bilanciata su ${y.tests} prove` : "troppe poche prove")
   ].join("") : [1, 2, 3, 4].map(() => box("Azioni", "…", "in calcolo")).join("");
   const weak = r.accuracy <= r.baseline_always_up || h && h.accuracy <= h.baseline;
-  $("acc").innerHTML = `${weak ? `<p style="margin:0 0 14px"><b>Per ora i modelli non battono una regola semplice.</b> ${r.accuracy <= r.baseline_always_up ? `Dire sempre SU sull'indice avrebbe azzeccato più mesi (${pc(r.baseline_always_up, 0)} contro ${pc(r.accuracy, 0)}). ` : ""}${h && h.accuracy <= h.baseline ? `Sulle azioni il modello azzecca il ${pc(h.accuracy, 1)}, dare a tutte la risposta più frequente il ${pc(h.baseline, 1)}. ` : ""}Usa i segnali per studiare, non per investire.</p>` : ""}<div class="eyebrow">S&amp;P 500</div><div class="stats">
+  $("acc").innerHTML = `${weak ? `<p style="margin:0 0 14px"><b>Per ora i segnali SU e GIÙ non battono una regola semplice.</b> ${r.accuracy <= r.baseline_always_up ? `Dire sempre SU sull'indice avrebbe azzeccato più mesi (${pc(r.baseline_always_up, 0)} contro ${pc(r.accuracy, 0)}). ` : ""}${h && h.accuracy <= h.baseline ? `Sulle azioni il modello azzecca il ${pc(h.accuracy, 1)}, dare a tutte la risposta più frequente il ${pc(h.baseline, 1)}. ` : ""}Usa i segnali per studiare, non per investire.</p>` : ""}<div class="eyebrow">S&amp;P 500</div><div class="stats">
       ${box("Indice · accuratezza", pc(r.accuracy, 0), `se dicesse sempre SU: ${pc(r.baseline_always_up, 0)}`)}
       ${box("Indice · bilanciata", pc(r.balanced_accuracy, 0), `su ${r.months} mesi; 50% = a caso`)}
       ${box("Indice · Brier", num(r.brier, 3), `dicendo sempre la media: ${num(r.brier_base, 3)} (più basso è meglio)`)}
@@ -101,6 +103,11 @@ function renderAcc(sig, st) {
     </div>${selText(sig.selection)}
     <div class="eyebrow" style="margin-top:18px">Azioni · verificato su ${ev && ev.holdout_years ? ev.holdout_years : "…"}, anni mai usati per costruire il modello</div>
     <div class="stats">${stockBoxes}</div>
+    ${st && st.risk_check ? (k => `<div class="eyebrow" style="margin-top:18px">Rischio · quanto si muoveranno (2024–oggi)</div><div class="stats">
+      ${box("Errore medio", num(k.all.error_pts, 1), "punti di volatilità annua", k.all.error_pts < k.all.naive_error_pts ? "pos" : "")}
+      ${box("Previsione semplice", num(k.all.naive_error_pts, 1), "\"come il mese scorso\": errore più alto = peggio")}
+      ${box("Dentro l'intervallo", pc(k.all.inside, 0), "tutte le azioni; obiettivo 80%")}
+      ${box("Solo le tue 12", `${num(k.yours.error_pts, 1)} / ${num(k.yours.naive_error_pts, 1)}`, `modello / semplice; dentro ${pc(k.yours.inside, 0)}`)}</div>`)(st.risk_check) : ""}
     <p class="mut" style="margin:12px 0 0">Bilanciata: 50% = a caso. "SU meno GIÙ" è quanto in media le azioni date SU hanno fatto meglio di quelle date GIÙ nel mese dopo: è il numero che conta per guadagnare. ${ev ? `Modello scelto: ${esc(ev.chosen_label)} (scelto solo sugli anni 2016–2023).` : ""}</p>`;
 }
 
@@ -127,10 +134,11 @@ function renderStocks(st) {
       <div class="spark">${spark(x.spark, x.signal)}</div>
       <div class="conf"><span>Batte l’indice <b>${pc(x.prob_up, 0)}</b></span><span>${sgn(x.edge)} pt</span></div>
       <div class="cbar"><i style="width:${Math.max(6, x.confidence / maxC * 100)}%"></i></div>
+      ${x.risk ? `<div class="risk ${x.risk.level}"><b>${RISK[x.risk.level]}</b><span>${rrange(x.risk)}</span></div>` : ""}
       ${x.few_data ? `<span class="tag">Nuova · ${x.days_of_data} gg di dati</span>` : ""}
     </div></a>`).join("");
-  $("stk-sub").textContent = `SU = farà meglio dell'S&P 500 nei prossimi ${st.horizon_days} giorni di borsa (circa un mese), GIÙ = farà peggio. Dalla più ottimista alla più pessimista. Il modello ha imparato da ${st.universe_size} azioni.`;
-  $("stk-note").innerHTML = (st.missing.length ? `Nessun dato per: ${st.missing.map(esc).join(", ")}. ` : "") + "Rheinmetall è in euro (Borsa di Francoforte), le altre in dollari. Il numero +/− è di quanti punti la probabilità supera o manca la media: nelle prove, però, i segnali più forti non hanno azzeccato più degli altri. Un'azione GIÙ può anche salire, ma meno dell'indice.";
+  $("stk-sub").textContent = `SU = farà meglio dell'S&P 500 nei prossimi ${st.horizon_days} giorni di borsa (circa un mese), GIÙ = farà peggio. Sotto, il rischio: quanto potrebbe muoversi il prezzo nello stesso periodo. Dalla più ottimista alla più pessimista. Il modello ha imparato da ${st.universe_size} azioni.`;
+  $("stk-note").innerHTML = (st.missing.length ? `Nessun dato per: ${st.missing.map(esc).join(", ")}. ` : "") + "Rheinmetall è in euro (Borsa di Francoforte), le altre in dollari. Il numero +/− è di quanti punti la probabilità supera o manca la media: nelle prove, però, i segnali più forti non hanno azzeccato più degli altri. Un'azione GIÙ può anche salire, ma meno dell'indice." + (st.risk_check ? ` L'intervallo del rischio dice quanto può muoversi il prezzo, non in che direzione: nelle prove 2024–oggi il mese è finito dentro circa ${Math.round(st.risk_check.yours.inside * 100)} volte su 100 per le tue azioni. Le altre volte il movimento è stato più grande.` : "");
 }
 
 function renderNews(nw) {

@@ -3,8 +3,6 @@ on:
   workflow_dispatch:
     inputs:
       jobs: {description: "factors, index, stocks, risk", default: risk}
-  push:
-    paths: [lab.py, risk.py]
 permissions:
   contents: read
 jobs:

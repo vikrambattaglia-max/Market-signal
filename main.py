@@ -218,7 +218,7 @@ def get_quote(t: str):
     if _ST["data"]:
         sig = next((x for x in _ST["data"]["stocks"] if x["ticker"] == t), None)
         if sig:
-            sig = {k: sig[k] for k in ("signal", "prob_up", "edge", "few_data")}
+            sig = {k: sig[k] for k in ("signal", "prob_up", "edge", "few_data", "risk", "price")}
     return {**q, "label": stocks.STOCKS[t], "model": sig,
             "model_horizon": stocks.HORIZON, "disclaimer": DISCLAIMER}
 

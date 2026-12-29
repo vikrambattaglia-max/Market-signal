@@ -14,7 +14,7 @@
 </div></header>
 <main class="wrap prose">
 <h1>Come funziona</h1>
-<p class="mut">Due modelli: uno per l'indice S&amp;P 500, uno per le singole azioni. Tutti e due dicono sempre SU o GIÙ per il prossimo mese.</p>
+<p class="mut">Tre modelli: uno per l'indice S&amp;P 500 e uno per le azioni, che dicono sempre SU o GIÙ per il prossimo mese, e uno per il rischio, che dice quanto potrebbe muoversi ogni azione.</p>
 
 <div class="card"><h2>SU o GIÙ rispetto alla base</h2>
 <p>La borsa sale più spesso di quanto scenda: l'S&amp;P 500 è salito in circa il 60–65% dei mesi. Un modello che dice "SU" ogni volta che la probabilità supera il 50% direbbe quasi sempre SU senza aver capito niente.</p>
@@ -45,6 +45,12 @@
 <li><b>Volumi</b> recenti rispetto all'ultimo anno.</li></ul>
 <p>Due modelli in gara: regressione logistica e gradient boosting. Il vincitore è scelto solo sugli anni 2016–2023; dal 2024 in poi sono anni "di verifica" mai usati per nessuna scelta, ed è quel risultato che vedi sulla dashboard.</p>
 <p>Anthropic e SpaceX hanno pochi mesi di storia: per loro mancano i fattori lunghi e il segnale è meno affidabile.</p></div>
+
+<div class="card"><h2>Rischio: quanto potrebbe muoversi</h2>
+<p>La direzione è quasi imprevedibile, la <b>grandezza</b> dei movimenti molto meno: i periodi calmi e quelli nervosi durano settimane. Il modello guarda la volatilità del titolo nell'ultima settimana, nell'ultimo mese, negli ultimi tre mesi e nell'ultimo anno, più quella dell'S&amp;P 500 e il VIX, e prevede quella dei prossimi 21 giorni di borsa.</p>
+<p>Da lì ricava un intervallo, per esempio da −12% a +15%. L'obiettivo è che il mese finisca dentro 8 volte su 10; nelle prove 2024–2026 è successo il 76% delle volte (74% per le tue 12). I movimenti grandi sono quindi un po' più frequenti di quanto dica l'intervallo.</p>
+<p>Nelle stesse prove l'errore medio è stato di 7,6 punti di volatilità contro 9,6 di chi dice "come il mese scorso". Livelli: basso sotto il 25% annuo, medio fino al 40%, alto fino al 60%, poi molto alto.</p>
+<p>L'intervallo è un po' più largo verso l'alto perché in passato i titoli sono saliti più spesso: non è un segnale di acquisto. Utili e notizie improvvise possono superarlo.</p></div>
 
 <div class="card"><h2>Come si evita di barare</h2>
 <p>Tassi Fed, inflazione e disoccupazione sono ritardati di un mese, perché vengono pubblicati in ritardo. L'indice si allena mese per mese solo sul passato; le azioni anno per anno, lasciando più di un mese di distacco tra i dati di allenamento e quelli di prova. Le accuratezze sulla dashboard vengono da queste prove e sono confrontate con "dire sempre SU".</p></div>

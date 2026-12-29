@@ -260,6 +260,7 @@ def predict(panel, close, vix=None) -> dict:
     base = float(tr["beat"].mean())
 
     today = panel[panel["ticker"].isin(STOCKS)].sort_values("date").groupby("ticker").tail(1)
+    danger = safe_risk(close, vix)
     probs = model.predict_proba(today[FEATURES])[:, 1]
     out = []
     for (_, r), p in zip(today.iterrows(), probs):
@@ -276,6 +277,7 @@ def predict(panel, close, vix=None) -> dict:
             "as_of": c.index[-1].strftime("%Y-%m-%d"),
             "days_of_data": days, "few_data": days < FEW_DAYS,
             "spark": [round(float(v), 2) for v in c.tail(SPARK)],
+            "risk": danger["stocks"].get(t),
         })
     out.sort(key=lambda x: x["edge"], reverse=True)
     report = ev.get("holdout") or {}
@@ -288,10 +290,21 @@ def predict(panel, close, vix=None) -> dict:
         "evaluation": ev,
         "report": {**report, "baseline_always_up": report.get("baseline")} if report else {},
         "before": old_report(close, vix) if vix is not None else {},
+        "risk_check": danger["check"],
         "universe_size": int(panel["ticker"].nunique()),
         "missing": [t for t in STOCKS if t not in set(today["ticker"])],
         "paper": safe_paper(panel, close, best),
     }
+
+
+def safe_risk(close, vix) -> dict:
+    """Expected size of next month's move (risk.py). The signals must work even if this fails."""
+    try:
+        import risk
+        return risk.forecast(close, vix, list(STOCKS))
+    except Exception:  # noqa: BLE001
+        log.exception("risk forecast failed")
+        return {"stocks": {}, "check": None}
 
 
 def get_stocks(ttl: int = 6 * 3600) -> dict:

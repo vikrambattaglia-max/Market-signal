@@ -50,7 +50,11 @@ function renderQuote(q) {
       <div class="call ${m.signal}" style="gap:12px"><div class="arrow" style="width:46px;height:46px;font-size:24px">${ARW[m.signal]}</div><div class="word" style="font-size:44px">${LBL[m.signal]}</div></div>
       <p class="lead">${m.signal === "UP" ? "Il modello si aspetta che faccia <b>meglio</b>" : "Il modello si aspetta che faccia <b>peggio</b>"} dell'S&amp;P 500. Probabilità di battere l'indice <b>${pc(m.prob_up, 0)}</b> (${sgn(m.edge)} punti rispetto alla media).</p>
       ${m.few_data ? '<span class="tag">Quotata da poco: segnale poco affidabile</span>' : ""}
-      <p class="mut" style="margin:10px 0 0">Nelle prove sul passato il vantaggio è stato piccolo: è uno spunto, non un consiglio.</p>`
+      <p class="mut" style="margin:10px 0 0">Nelle prove il segnale non ha battuto una regola semplice: è uno spunto, non un consiglio.</p>
+      ${m.risk ? `<div class="eyebrow" style="margin-top:20px">Rischio · quanto potrebbe muoversi</div>
+      <div class="risk ${m.risk.level}"><b>${RISK[m.risk.level]}</b><span>${rrange(m.risk)}</span></div>
+      <p class="lead" style="margin-top:10px">Nei prossimi ${q.model_horizon} giorni di borsa il prezzo potrebbe finire tra <b>${fmt(m.price * (1 + m.risk.low))}</b> e <b>${fmt(m.price * (1 + m.risk.high))} ${cur(q.currency)}</b>.</p>
+      <p class="mut" style="margin:6px 0 0">Volatilità prevista ${pc(m.risk.vol, 0)} all'anno, nell'ultimo anno è stata ${pc(m.risk.usual, 0)}. Nelle prove circa una volta su quattro il prezzo è uscito dall'intervallo. Non dice se salirà o scenderà.</p>` : ""}`
     : `<div class="eyebrow">Il segnale del modello</div><p class="mut">Il modello delle azioni si sta ancora calcolando. Riprova tra un minuto.</p>`;
 
   const bits = [q.sector && `<b>Settore:</b> ${esc(q.sector)}`, q.industry && `<b>Industria:</b> ${esc(q.industry)}`,
