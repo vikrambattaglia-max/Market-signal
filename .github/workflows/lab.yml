@@ -3,15 +3,20 @@ on:
   workflow_dispatch:
     inputs:
       jobs: {description: "factors, index, stocks, risk", default: risk}
+  push:
+    paths: [lab_big.py, factors.py]
 permissions:
   contents: read
 jobs:
   lab:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: pip install -q -r requirements.txt lxml
       - run: python -W ignore lab.py ${{ inputs.jobs || 'risk' }}
+        if: github.event_name == 'workflow_dispatch'
+      - run: python -W ignore lab_big.py
+        if: github.event_name == 'push'
