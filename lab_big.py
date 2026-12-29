@@ -97,7 +97,7 @@ def build(extra=None):
     fut = lambda h: (adj.shift(-h) / adj - 1).sub(spy.shift(-h) / spy - 1, axis=0)
     ex = fut(H)
     use = np.zeros(len(cal), bool)
-    use[::5] = use[::H] = True
+    use[::5] = use[::H] = use[-1:] = True      # the last day is for today's signals (sfida.py)
     d = pd.DataFrame({a: b.loc[use, names].stack(future_stack=True) for a, b in f.items()})
     d["excess"] = ex.loc[use].stack(future_stack=True)
     d["excess5"] = fut(5).loc[use].stack(future_stack=True)

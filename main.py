@@ -245,6 +245,29 @@ def get_scorecard(t: str):
     return {"as_of": d["as_of"], "universe": d["universe"], "card": d["stocks"].get(t), "disclaimer": DISCLAIMER}
 
 
+CHALLENGE = "https://raw.githubusercontent.com/vikrambattaglia-max/Market-signal/sfida/sfida.json"
+
+
+@app.get("/api/sfida")
+def get_challenge():
+    """Site model against the Goldman rebuild, written every evening by GitHub Actions (sfida.py)."""
+    def load():
+        import requests
+        r = requests.get(CHALLENGE, timeout=15)
+        r.raise_for_status()
+        d = r.json()
+        mine = lambda x: x and {**x, "scores": {n: {t: v for t, v in s.items() if t in stocks.STOCKS}
+                                                for n, s in x["scores"].items()}}
+        return {**d, "rounds": [mine(r) for r in d["rounds"]], "preview": mine(d.get("preview")),
+                "names": stocks.STOCKS, "disclaimer": DISCLAIMER}
+
+    try:
+        return data._cached("sfida", 1800, load)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("challenge not available: %s", exc)
+        raise HTTPException(502, detail={"status": "error", "error": "sfida non disponibile"})
+
+
 @app.get("/api/history")
 def get_history(t: str, r: str = "1G"):
     t = _ticker(t)

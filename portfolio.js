@@ -50,3 +50,34 @@ async function loadPaper() {
   }
 }
 loadPaper();
+
+/* ---------- the challenge between the two models ---------- */
+const MODEL = {site: "Modello del sito", goldman: "Replica Goldman"};
+const move = v => `<span class="side ${v >= 0 ? "L" : "S"}">${v >= 0 ? "SU" : "GIÙ"}</span>`;
+
+function signalTable(r, names) {
+  const a = r.scores.site, b = r.scores.goldman, res = r.result ? r.result.ret : null;
+  return `<div class="scroll" style="margin-top:14px"><table><tr><th>Titolo</th><th>Sito</th><th>Goldman</th>${res ? "<th>Prezzo da allora</th>" : ""}</tr>${Object.keys(names).filter(t => t in a).map(t =>
+    `<tr><td><a href="titolo.html?t=${encodeURIComponent(t)}">${esc(names[t])}</a></td><td>${move(a[t])}</td><td>${move(b[t])}</td>${res ? `<td class="${cc(res[t])}">${res[t] == null ? "—" : sgn(res[t]) + "%"}</td>` : ""}</tr>`).join("")}</table></div>`;
+}
+
+function renderChallenge(d) {
+  const k = d.standing, open = d.rounds.find(r => !r.closed), done = d.rounds.filter(r => r.closed);
+  let h = "";
+  if (!d.rounds.length) {
+    h = `<p><b>Si parte il primo giorno di borsa di gennaio.</b> Quelli sotto sono i segnali di prova del ${dd(d.preview.date)}: non contano nella sfida.</p>${signalTable(d.preview, d.names)}`;
+  } else {
+    const m = k.models, now = open && open.result;
+    const cash = n => m[n].cash * (1 + (now ? now.models[n].port : 0)), bench = k.bench * (1 + (now ? now.bench : 0));
+    h = `<div class="pfnum">${["site", "goldman"].map(n => stat(MODEL[n], usd(cash(n)), cc(cash(n) - 10000), m[n].hit == null ? "azioni indovinate: dal primo mese chiuso" : `azioni indovinate ${pc(m[n].hit, 1)} (50% = a caso)`)).join("")}${stat("Compra e tieni", usd(bench), cc(bench - 10000), "le stesse azioni, senza modello")}</div>
+      <p style="margin:14px 0 0"><b>${!k.decided ? `Nessun vincitore ancora: ${k.months === 1 ? "1 mese chiuso" : k.months + " mesi chiusi"} su almeno ${k.need}.` : k.use === "goldman" ? "La replica Goldman è avanti su tutte e due le misure: è lei il modello da usare." : "La replica Goldman non è avanti su tutte e due le misure: resta il modello del sito."}</b></p>
+      ${open ? `<p class="mut" style="margin:6px 0 0">Mese in corso, segnali del ${dd(open.date)}. Prezzi del ${dd(d.as_of)}.</p>${signalTable(open, d.names)}` : ""}
+      ${done.length ? `<div class="scroll" style="margin-top:14px"><table><tr><th>Mese</th><th>Sito</th><th>Goldman</th><th>Compra e tieni</th></tr>${done.map(r => `<tr><td>${dm(r.date)}</td>${["site", "goldman"].map(n => `<td class="${cc(r.result.models[n].port)}">${sgn(r.result.models[n].port)}%</td>`).join("")}<td class="${cc(r.result.bench)}">${sgn(r.result.bench)}%</td></tr>`).join("")}</table></div>` : ""}`;
+  }
+  $("sf").innerHTML = h + `<p class="mut" style="margin:14px 0 0"><b>Regola, fissata il 29 dicembre 2026:</b> la replica Goldman sostituisce il modello del sito solo se, dopo almeno ${k.need} mesi chiusi, è avanti sia nelle azioni indovinate (su tutte e 89) sia nei soldi (sulle tue 12). Anche allora può essere fortuna: sei mesi sono pochi. SU nella replica vuol dire "meglio della metà delle altre azioni". Per Anthropic, SpaceX, Tempus AI e Rheinmetall ha pochi dati o nessuna copertura degli analisti.</p>`;
+}
+
+(async () => {
+  try { renderChallenge(await api("/api/sfida")); }
+  catch { $("sf").innerHTML = '<span class="mut">I dati della sfida non sono disponibili in questo momento.</span>'; }
+})();

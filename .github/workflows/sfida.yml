@@ -1,0 +1,33 @@
+name: Sfida tra i modelli
+on:
+  schedule:
+    - cron: "12 23 * * 1-5"   # weekdays, after the US market closes
+  workflow_dispatch:
+  push:
+    paths: [sfida.py]
+permissions:
+  contents: write
+concurrency: sfida
+jobs:
+  sfida:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q -r requirements.txt lxml
+      - name: Get the book of the challenge
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code origin refs/heads/sfida; then
+            git fetch -q origin sfida && git worktree add -q /tmp/book -B sfida FETCH_HEAD
+          else
+            git worktree add -q --detach /tmp/book && cd /tmp/book && git checkout -q --orphan sfida && git rm -rfq .
+          fi
+      - run: python -W ignore sfida.py /tmp/book/sfida.json
+      - name: Save (never overwrites the history)
+        run: |
+          cd /tmp/book && git add sfida.json
+          git diff --cached --quiet || { git commit -qm "Sfida: dati del $(date -u +%F)" && git push -q origin sfida; }
