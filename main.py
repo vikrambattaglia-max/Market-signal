@@ -160,7 +160,8 @@ _ST = {"data": None, "error": None, "t": 0.0, "building": False}
 
 
 def refresh_stocks(force: bool = False):
-    """Same idea as refresh(): build the stock signals in the background."""
+    """Same idea as refresh(): get the stock signals in the background. They are computed every
+    evening by GitHub Actions (stocks.py); the slow build here is only the plan B."""
     with _lock:
         fresh = _ST["data"] and time.time() - _ST["t"] < 3600
         if _ST["building"] or (fresh and not force):
@@ -169,8 +170,13 @@ def refresh_stocks(force: bool = False):
 
     def work():
         try:
-            with _cpu:
-                _ST.update(data=stocks.get_stocks(), error=None, t=time.time())
+            try:
+                ready = stocks.published()
+            except Exception as exc:  # noqa: BLE001
+                log.warning("published signals not usable, computing them here: %s", exc)
+                with _cpu:
+                    ready = stocks.get_stocks()
+            _ST.update(data=ready, error=None, t=time.time())
         except Exception as exc:  # noqa: BLE001
             log.exception("stock build failed")
             _ST["error"] = str(exc)

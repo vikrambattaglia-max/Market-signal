@@ -137,7 +137,7 @@ function renderStocks(st) {
       ${x.risk ? `<div class="risk ${x.risk.level}"><b>${RISK[x.risk.level]}</b><span>${rrange(x.risk)}</span></div>` : ""}
       ${x.few_data ? `<span class="tag">Nuova · ${x.days_of_data} gg di dati</span>` : ""}
     </div></a>`).join("");
-  $("stk-sub").textContent = `SU = farà meglio dell'S&P 500 nei prossimi ${st.horizon_days} giorni di borsa (circa un mese), GIÙ = farà peggio. Sotto, il rischio: quanto potrebbe muoversi il prezzo nello stesso periodo. Dalla più ottimista alla più pessimista. Il modello ha imparato da ${st.universe_size} azioni.`;
+  $("stk-sub").textContent = `SU = farà meglio dell'S&P 500 nei prossimi ${st.horizon_days} giorni di borsa (circa un mese), GIÙ = farà peggio. Sotto, il rischio: quanto potrebbe muoversi il prezzo nello stesso periodo. Dalla più ottimista alla più pessimista. Il modello ha imparato da ${st.universe_size} azioni. Prezzi del ${new Date(st.as_of).toLocaleDateString("it-IT", {day: "numeric", month: "long"})}.`;
   $("stk-note").innerHTML = (st.missing.length ? `Nessun dato per: ${st.missing.map(esc).join(", ")}. ` : "") + "Rheinmetall è in euro (Borsa di Francoforte), le altre in dollari. Il numero +/− è di quanti punti la probabilità supera o manca la media: nelle prove, però, i segnali più forti non hanno azzeccato più degli altri. Un'azione GIÙ può anche salire, ma meno dell'indice." + (st.risk_check ? ` L'intervallo del rischio dice quanto può muoversi il prezzo, non in che direzione: nelle prove 2024–oggi il mese è finito dentro circa ${Math.round(st.risk_check.yours.inside * 100)} volte su 100 per le tue azioni. Le altre volte il movimento è stato più grande.` : "");
 }
 

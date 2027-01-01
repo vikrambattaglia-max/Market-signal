@@ -31,8 +31,11 @@ How it learns
 No look-ahead: every test year is predicted by a model trained on data that ended
 at least 25 trading days before the year started.
 """
+import json
 import logging
 import os
+import sys
+import time
 
 import numpy as np
 import pandas as pd
@@ -382,6 +385,38 @@ def get_stocks(ttl: int = 6 * 3600) -> dict:
     return data._cached("stocks", ttl, build)
 
 
+# ------------------------------------------------------------------ evening file
+PUBLISHED = "https://raw.githubusercontent.com/vikrambattaglia-max/Market-signal/segnali/stocks.json"
+MAX_AGE = 4 * 86400      # Friday evening's file must last until Monday evening
+
+
+def published(now: float | None = None) -> dict:
+    """The result of get_stocks() written every evening by GitHub Actions. Raises if it is
+    missing, too old or made for another list of stocks: then the site computes it itself."""
+    import requests
+    r = requests.get(PUBLISHED, timeout=15)
+    r.raise_for_status()
+    d = r.json()
+    age = (now or time.time()) - d["built_at"]
+    if age > MAX_AGE:
+        raise ValueError(f"published signals are {age / 86400:.1f} days old")
+    if {x["ticker"] for x in d["stocks"]} | set(d["missing"]) != set(STOCKS):
+        raise ValueError("published signals are for another list of stocks")
+    return d
+
+
+def publish(path: str):
+    """Compute everything and write it, unless the download was clearly incomplete."""
+    d = get_stocks()
+    wanted = len(STOCKS) + len(TRAINING_UNIVERSE)
+    if d["universe_size"] < wanted - 5 or len(d["missing"]) > 2 or not d["paper"] or not d["risk_check"]:
+        sys.exit(f"incomplete: {d['universe_size']} of {wanted} stocks, missing {d['missing']}, "
+                 f"portfolio {bool(d['paper'])}, risk {bool(d['risk_check'])}")
+    with open(path, "w") as f:
+        json.dump({**d, "built_at": int(time.time())}, f, allow_nan=False)
+    print(f"{path}: prices of {d['as_of']}, {d['universe_size']} stocks, missing {d['missing']}")
+
+
 # ------------------------------------------------------------------ paper portfolio
 CASH = 10_000.0
 COST = 0.001
@@ -460,3 +495,7 @@ def paper(panel, close, model_name) -> dict:
     } for t, s, a, b, r in sorted(rows, key=lambda x: -x[1] * x[4])]
     return {"as_of": as_of.strftime("%Y-%m-%d"), "cash": CASH, "cost": COST,
             "forward": forward, "past": past}
+
+
+if __name__ == "__main__":
+    publish(sys.argv[1])
